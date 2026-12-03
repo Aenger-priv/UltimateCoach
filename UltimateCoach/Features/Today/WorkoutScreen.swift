@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct WorkoutScreen: View {
+    @Environment(\.coachStyle) private var style
     @AppStorage("adaptive_rest") private var adaptiveRest = false
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -135,7 +136,7 @@ struct WorkoutScreen: View {
                         Text(exercise.template.name + (weight.map { " · " + $0 } ?? ""))
                             .font(.subheadline.weight(.semibold))
                         if let note = exercise.targetNote {
-                            Text(note).font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            Text(note).font(.subheadline).foregroundStyle(style.muted)
                         }
                     }
                 }
@@ -147,18 +148,18 @@ struct WorkoutScreen: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(day.program.isArchived && day.status == .planned ? "Archived" : day.status.rawValue)
-                .font(.subheadline.weight(.semibold)).foregroundStyle(CoachStyle.accent)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(style.accent)
             Text(day.isDeload ? "Deload · \(day.workoutTitle)" : "Week \(day.weekIdx) · \(day.workoutTitle)")
                 .font(.title.bold()).accessibilityAddTraits(.isHeader)
             if let date = day.date { Text(date.formatted(date: .complete, time: .omitted)) }
             if day.isDeload {
                 Text("Leave at least four reps in reserve. Use a lighter load or stop earlier if needed.")
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
             }
             Text("\(day.loggedSets) of \(day.plannedSets) sets saved")
-                .foregroundStyle(CoachStyle.muted)
+                .foregroundStyle(style.muted)
             if let minutes = day.conditioning?.loggedMinutes {
-                Text("\(minutes) min conditioning saved").foregroundStyle(CoachStyle.muted)
+                Text("\(minutes) min conditioning saved").foregroundStyle(style.muted)
             }
         }
         .coachCard()

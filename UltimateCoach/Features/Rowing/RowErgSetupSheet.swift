@@ -2,6 +2,7 @@ import CoreBluetooth
 import SwiftUI
 
 struct RowErgSetupSheet: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.dismiss) private var dismiss
     let conditioning: Conditioning
     let prescription: RowingPrescription?
@@ -31,7 +32,7 @@ struct RowErgSetupSheet: View {
                         }
                         if let workout = prescription?.workout(minutes: minutes) {
                             if prescription?.minuteRange == nil {
-                                Text(workout.summary).foregroundStyle(CoachStyle.muted)
+                                Text(workout.summary).foregroundStyle(style.muted)
                             }
                         }
                         if let pace = conditioning.targetPace { Text("Pace cue · \(pace)") }
@@ -53,7 +54,7 @@ struct RowErgSetupSheet: View {
                                     Text("Set the last rest to zero so the workout ends after the final effort.")
                                 }
                             }
-                            .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            .font(.subheadline).foregroundStyle(style.muted)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                         }
                         .coachCard()
@@ -75,10 +76,10 @@ struct RowErgSetupSheet: View {
         switch connection.state {
         case .idle, .failed:
             if case let .failed(message) = connection.state {
-                Text(message).foregroundStyle(CoachStyle.muted)
+                Text(message).foregroundStyle(style.muted)
             } else {
                 Text("Open Connect on your RowErg monitor. Choose its number here to load your targets.")
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
             }
             Button("Find a PM5", systemImage: "magnifyingglass") { connection.search() }
                 .buttonStyle(CoachActionStyle())
@@ -86,7 +87,7 @@ struct RowErgSetupSheet: View {
             if connection.monitors.isEmpty {
                 SwiftUI.ProgressView("Searching for nearby monitors…")
             } else {
-                Text("Choose the number shown on your RowErg to send the workout.").foregroundStyle(CoachStyle.muted)
+                Text("Choose the number shown on your RowErg to send the workout.").foregroundStyle(style.muted)
                 ForEach(connection.monitors, id: \.identifier) { monitor in
                     Button(monitor.name ?? "PM5 · \(monitor.identifier.uuidString.suffix(4))") {
                         connection.send(workout, to: monitor)
@@ -99,9 +100,9 @@ struct RowErgSetupSheet: View {
         case .sending: SwiftUI.ProgressView("Setting up the workout…")
         case .ready:
             Label("Workout loaded", systemImage: "checkmark.circle.fill").font(.headline)
-                .foregroundStyle(CoachStyle.accent)
+                .foregroundStyle(style.accent)
             Text("Check the target on your monitor and start rowing. Log your result in Conditioning after the row.")
-                .foregroundStyle(CoachStyle.muted)
+                .foregroundStyle(style.muted)
         }
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ConditioningCardView: View {
+    @Environment(\.coachStyle) private var style
     let conditioning: Conditioning
     let onLog: () -> Void
     @State private var showRowErg = false
@@ -9,8 +10,8 @@ struct ConditioningCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Conditioning", systemImage: conditioning.type == "row" ? "figure.rower" : "figure.run")
                 .font(.headline).accessibilityAddTraits(.isHeader)
-            Text(conditioning.protocolText).foregroundStyle(CoachStyle.muted)
-            if let pace = conditioning.targetPace { Text("Target pace: \(pace)").foregroundStyle(CoachStyle.muted) }
+            Text(conditioning.protocolText).foregroundStyle(style.muted)
+            if let pace = conditioning.targetPace { Text("Target pace: \(pace)").foregroundStyle(style.muted) }
             if let minutes = conditioning.loggedMinutes {
                 Text("Logged: \(minutes) min" + (conditioning.loggedMeters.map { " · \($0.formatted()) m" } ?? ""))
             }

@@ -17,7 +17,7 @@ struct UltimateCoachApp: App {
                         Label("Could not open workouts", systemImage: "externaldrive.badge.exclamationmark")
                             .font(.title2.bold())
                         Text("Your data remains on this device. Try opening the workout store again.")
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(CoachStyle.classic.muted)
                         Button("Try again", systemImage: "arrow.clockwise") {
                             store = Result { try Self.makeStore() }
                         }

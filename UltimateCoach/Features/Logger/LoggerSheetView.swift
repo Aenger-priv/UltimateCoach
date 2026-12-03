@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct LoggerSheetView: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.dismiss) private var dismiss
     @AppStorage("adaptive_rest") private var adaptiveRest = false
     @Environment(\.modelContext) private var context
@@ -92,21 +93,21 @@ struct LoggerSheetView: View {
                         ? "Reach the top of the range on every set in two sessions at this load to earn an increase."
                         : "\(work.topSets) of \(exercise.sets) sets qualify toward a load increase."
                     Text(cue)
-                        .font(.footnote).foregroundStyle(CoachStyle.muted)
+                        .font(.footnote).foregroundStyle(style.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     if !exercise.logs.isEmpty {
                         ProgressView(value: Double(work.topSets), total: Double(max(1, exercise.sets)))
-                            .tint(CoachStyle.accent)
+                            .tint(style.accent)
                             .accessibilityHidden(true)
                     }
                 }
                 if exercise.day.isDeload {
                     Text("Aim for 4 or more reps in reserve.")
-                        .font(.footnote).foregroundStyle(CoachStyle.muted)
+                        .font(.footnote).foregroundStyle(style.muted)
                 } else {
                     let reserve = exercise.day.program.track == nil && exercise.phase == "STR" ? 1 : 2
                     Text("Aim for \(reserve) reps in reserve. Skipping the effort rating assumes \(reserve).")
-                        .font(.footnote).foregroundStyle(CoachStyle.muted)
+                        .font(.footnote).foregroundStyle(style.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -116,12 +117,12 @@ struct LoggerSheetView: View {
             if exercise.logs.count >= exercise.sets, editing == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("All \(exercise.sets) sets saved", systemImage: "checkmark.circle.fill")
-                        .font(.headline).foregroundStyle(CoachStyle.accent)
+                        .font(.headline).foregroundStyle(style.accent)
                     if let target = nextTarget {
                         Text("Next target · \(target.repMin)–\(target.repMax) reps" +
                              (target.weight.map { " · " + WeightUnit.formatted($0, useKilograms: unitsKg) } ?? ""))
                         if let note = WorkoutLogging.nextTargetNote(after: exercise) {
-                            Text(note).font(.footnote).foregroundStyle(CoachStyle.muted)
+                            Text(note).font(.footnote).foregroundStyle(style.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -169,10 +170,10 @@ struct LoggerSheetView: View {
 
     private var target: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(CoachStyle.accent)
+            Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(style.accent)
             Text("\(exercise.sets) sets of \(exercise.targetRepsMin)–\(exercise.targetRepsMax) reps")
             Text(exercise.targetWeight.map { WeightUnit.formatted($0, useKilograms: unitsKg) } ?? "Bodyweight")
-                .foregroundStyle(CoachStyle.muted)
+                .foregroundStyle(style.muted)
                 .font(.subheadline)
         }
     }
@@ -183,7 +184,7 @@ struct LoggerSheetView: View {
             Text(setSummary(log))
             Text(log.timestamp.formatted(date: .abbreviated, time: .omitted)).font(.subheadline)
         }
-        .foregroundStyle(CoachStyle.muted)
+        .foregroundStyle(style.muted)
     }
 
     private func setSummary(_ log: ExerciseLog) -> String {
@@ -206,7 +207,7 @@ struct LoggerSheetView: View {
                     .accessibilityIdentifier("weightInput")
                     .padding(.vertical, 10)
                     .frame(minHeight: 44)
-                Text(unitsKg ? "kg" : "lb").foregroundStyle(CoachStyle.muted)
+                Text(unitsKg ? "kg" : "lb").foregroundStyle(style.muted)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
@@ -230,7 +231,7 @@ struct LoggerSheetView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text("How many more reps could you have done?")
-                        .font(.footnote).foregroundStyle(CoachStyle.muted)
+                        .font(.footnote).foregroundStyle(style.muted)
                 }
             }
             if editing != nil {
@@ -252,7 +253,7 @@ struct LoggerSheetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Set \(log.setIdx)").font(.subheadline.weight(.semibold))
                     Text(setSummary(log))
-                        .foregroundStyle(CoachStyle.muted)
+                        .foregroundStyle(style.muted)
                     if exercise.day.status != .skipped {
                         Button("Edit set \(log.setIdx)") {
                             editing = log

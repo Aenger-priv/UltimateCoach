@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ExerciseSwapSheet: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.locale) private var locale
@@ -30,7 +31,7 @@ struct ExerciseSwapSheet: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 if selected == choice {
-                                    Image(systemName: "checkmark").foregroundStyle(CoachStyle.accent)
+                                    Image(systemName: "checkmark").foregroundStyle(style.accent)
                                 }
                             }
                             .foregroundStyle(.primary)

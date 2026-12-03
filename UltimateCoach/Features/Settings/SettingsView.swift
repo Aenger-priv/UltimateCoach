@@ -3,6 +3,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @AppStorage(CoachAppearance.storageKey) private var appearance = CoachAppearance.classic
     @AppStorage("adaptive_rest") private var adaptiveRest = false
     @Environment(\.modelContext) private var context
     @Query private var programs: [Program]
@@ -24,6 +25,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(CoachAppearance.allCases) { choice in
+                            Text(choice.title).tag(choice)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("coachAppearance")
+                }
                 Section("Units & increments") {
                     Picker("Weight unit", selection: $unitsKg) {
                         Text("Kilograms").tag(true)

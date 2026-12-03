@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CycleDetailScreen: View {
+    @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
     let program: Program
     let now: Date
@@ -33,16 +34,16 @@ struct CycleDetailScreen: View {
                             .font(.body.weight(.medium)).monospacedDigit()
                         Text(performance.previousDate.formatted(date: .abbreviated, time: .omitted)
                              + " → " + performance.latestDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            .font(.subheadline).foregroundStyle(style.muted)
                     }
                     .padding(.vertical, 3)
                     Text(performance.metric == .estimatedMax
                          ? "These are estimates from your best weighted sets of 1–10 reps. Differences in effort can move the estimate."
                          : "These sets share a weight or a rep count. Similar technique and effort make the comparison more meaningful.")
-                        .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                        .font(.subheadline).foregroundStyle(style.muted)
                 } else {
                     Text("A comparison appears once you finish two comparable sessions for a lift in the same workout slot this cycle. Deloads are excluded.")
-                        .foregroundStyle(CoachStyle.muted)
+                        .foregroundStyle(style.muted)
                 }
             }
 
@@ -54,7 +55,7 @@ struct CycleDetailScreen: View {
                             .font(.body.weight(.medium)).monospacedDigit()
                         Text(row.previousDate.formatted(date: .abbreviated, time: .omitted)
                              + " → " + row.latestDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            .font(.subheadline).foregroundStyle(style.muted)
                     }
                 } header: {
                     Text("Rowing distance")
@@ -89,7 +90,7 @@ struct CycleDetailScreen: View {
     private func guidance(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.headline)
-            Text(text).font(.subheadline).foregroundStyle(CoachStyle.muted)
+            Text(text).font(.subheadline).foregroundStyle(style.muted)
         }
         .padding(.vertical, 4)
     }

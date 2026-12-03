@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RestTimer: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.dynamicTypeSize) private var typeSize
     let deadline: Date
     var suggestion = false
@@ -29,7 +30,7 @@ struct RestTimer: View {
             } else {
                 Label("Rest complete", systemImage: "checkmark.circle")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(CoachStyle.accent)
+                    .foregroundStyle(style.accent)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 5)
                     .frame(maxWidth: .infinity)
@@ -40,7 +41,7 @@ struct RestTimer: View {
 
     private func countdown(_ remaining: Int) -> some View {
         Label("\(remaining / 60):\(String(format: "%02d", remaining % 60))", systemImage: "timer")
-            .monospacedDigit().font(.headline).foregroundStyle(CoachStyle.accent)
+            .monospacedDigit().font(.headline).foregroundStyle(style.accent)
             .accessibilityLabel("Rest timer")
             .accessibilityValue("\(remaining) seconds remaining")
             .accessibilityIdentifier("restCountdown")

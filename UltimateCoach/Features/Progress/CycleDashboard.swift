@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CycleDashboard: View {
+    @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
     @Environment(\.dynamicTypeSize) private var typeSize
     let program: Program
@@ -13,7 +14,7 @@ struct CycleDashboard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(program.track?.title ?? "Original program")
                         .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(cycleStage).font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    Text(cycleStage).font(.subheadline).foregroundStyle(style.muted)
                         .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 }
                 CycleCompletionBar(workouts: metrics.workouts)
@@ -66,13 +67,13 @@ struct CycleDashboard: View {
         HStack(alignment: .top, spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 Image(systemName: symbol)
-                    .font(.body.weight(.medium)).foregroundStyle(CoachStyle.accent)
+                    .font(.body.weight(.medium)).foregroundStyle(style.accent)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 VStack(alignment: .leading, spacing: 2) { value() }
-                    .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    .font(.subheadline).foregroundStyle(style.muted)
             }
             .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
         }
