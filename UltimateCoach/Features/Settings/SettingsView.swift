@@ -32,6 +32,7 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .accessibilityValue(Text(appearance.title))
                     .accessibilityIdentifier("coachAppearance")
                 }
                 Section("Units & increments") {

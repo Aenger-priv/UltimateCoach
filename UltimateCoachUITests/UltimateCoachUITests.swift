@@ -5,8 +5,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testAdaptiveRestOfferCanBeUsedOnceAndOrdinaryControlRemainsAvailable() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--rest-offer", "-adaptive_rest", "YES"]
+        let app = classicApp(arguments: ["--rest-offer", "-adaptive_rest", "YES"])
         app.launch()
         let resume = app.buttons["Resume workout"]
         XCTAssertTrue(resume.waitForExistence(timeout: 8))
@@ -23,8 +22,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testOnboardingLoggingResumeAndHistory() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        let app = classicApp()
         app.launch()
         XCTAssertTrue(app.buttons["Use Today"].waitForExistence(timeout: 10))
         for _ in 0..<4 where !app.buttons["Use Today"].isHittable { app.swipeUp() }
@@ -101,8 +99,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testCycleDashboardShowsAttendancePerformanceAndRowingComparison() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--cycle-progress"]
+        let app = classicApp(arguments: ["--cycle-progress"])
         app.launch()
         app.tabBars.buttons["Progress"].tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 of 52 workouts finished"))
@@ -124,9 +121,8 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testCycleDetailsAreReachableAtLargestText() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--cycle-progress", "-UIPreferredContentSizeCategoryName",
-                               "UICTContentSizeCategoryAccessibilityXXXL"]
+        let app = classicApp(arguments: ["--cycle-progress", "-UIPreferredContentSizeCategoryName",
+                                         "UICTContentSizeCategoryAccessibilityXXXL"])
         app.launch()
         app.tabBars.buttons["Progress"].tap()
         capture("Cycle dashboard at largest text", app: app)
@@ -139,8 +135,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testSetUpTimedRowWithoutConnectingAMonitor() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        let app = classicApp()
         app.launch()
         let today = app.buttons["Use Today"]
         for _ in 0..<4 where !today.isHittable { app.swipeUp() }
@@ -157,8 +152,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testStrengthTrackAndDeloadAreVisible() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        let app = classicApp()
         app.launch()
         let strength = app.buttons["track_strength"]
         XCTAssertTrue(strength.waitForExistence(timeout: 10))
@@ -195,8 +189,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testExpiredCycleSuggestsOppositeTrackAndRequiresConfirmation() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--expired-cycle"]
+        let app = classicApp(arguments: ["--expired-cycle"])
         app.launch()
         let rollover = app.buttons["Choose next track"]
         XCTAssertTrue(rollover.waitForExistence(timeout: 10))
@@ -217,8 +210,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testEndProgramEarlyKeepsWorkAndStartsAnotherTrack() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        let app = classicApp()
         app.launch()
         XCTAssertTrue(app.buttons["track_strength"].waitForExistence(timeout: 10))
         app.buttons["track_strength"].tap()
@@ -262,8 +254,7 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testMissedWorkoutCanBeMovedToTheSuggestedOpenDateFromToday() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--missed-workout"]
+        let app = classicApp(arguments: ["--missed-workout"])
         app.launch()
         XCTAssertTrue(app.staticTexts["Missed workout"].waitForExistence(timeout: 10))
         let reschedule = app.buttons["Reschedule"]
@@ -274,6 +265,13 @@ final class UltimateCoachUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts["Missed workout"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Open workout"].exists)
+    }
+
+    @MainActor
+    private func classicApp(arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "-coach_appearance", "classic"] + arguments
+        return app
     }
 
     @MainActor

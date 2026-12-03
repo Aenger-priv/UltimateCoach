@@ -52,9 +52,7 @@ struct LoggerSheetView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if exercise.day.status == .inProgress, !weightFocused, let deadline = exercise.day.restUntil {
-                    RestTimer(deadline: deadline, suggestion: adaptiveRest && exercise.day.hasRestSuggestion, onExtend: extendTimer, onEnd: clearTimer)
-                }
+                if !typeSize.isAccessibilitySize { restTimer }
             }
             .safeAreaInset(edge: .bottom) { saveBar }
             .alert("Could not save", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
@@ -71,8 +69,14 @@ struct LoggerSheetView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // Large text puts the timer in the scroll view so the set fields remain reachable.
+            if typeSize.isAccessibilitySize { restTimer }
             VStack(alignment: .leading, spacing: 9) {
-                Text(exercise.template.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(exercise.template.name)
+                    .font(.title2.bold())
+                    .foregroundStyle(style.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 if let previousSet {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .top, spacing: 20) {
@@ -135,6 +139,14 @@ struct LoggerSheetView: View {
     }
 
     @ViewBuilder
+    private var restTimer: some View {
+        if exercise.day.status == .inProgress, !weightFocused, let deadline = exercise.day.restUntil {
+            RestTimer(deadline: deadline, suggestion: adaptiveRest && exercise.day.hasRestSuggestion,
+                      onExtend: extendTimer, onEnd: clearTimer)
+        }
+    }
+
+    @ViewBuilder
     private var saveBar: some View {
         if canLog || editing != nil || onNext != nil || canUndo {
             let layout = typeSize.isAccessibilitySize
@@ -144,7 +156,7 @@ struct LoggerSheetView: View {
                     Button(action: undoSet) {
                         Text("Undo")
                             .font(.subheadline.weight(.semibold))
-                            .frame(minWidth: 44, minHeight: 44)
+                            .frame(minWidth: 48, minHeight: 48)
                     }
                     .accessibilityLabel("Undo last set")
                 }
@@ -162,7 +174,7 @@ struct LoggerSheetView: View {
             .padding(.vertical, 8)
             .frame(maxWidth: 656)
             .frame(maxWidth: .infinity)
-            .background(.bar)
+            .coachBar()
             .animation(nil, value: canUndo)
             .animation(nil, value: exercise.logs.count)
         }
@@ -176,6 +188,7 @@ struct LoggerSheetView: View {
                 .foregroundStyle(style.muted)
                 .font(.subheadline)
         }
+        .foregroundStyle(style.text)
     }
 
     private func lastWorkout(_ log: ExerciseLog) -> some View {
@@ -196,9 +209,9 @@ struct LoggerSheetView: View {
     private var entry: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(editing.map { "Editing set \($0.setIdx)" } ?? "Set \(exercise.logs.count + 1) of \(exercise.sets)")
-                .font(.headline).accessibilityAddTraits(.isHeader)
+                .font(.headline).foregroundStyle(style.text).accessibilityAddTraits(.isHeader)
             Text(exercise.targetWeight == nil ? "Added weight" : "Weight")
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.weight(.semibold)).foregroundStyle(style.text)
             HStack {
                 TextField("Weight", text: $weightText)
                     .keyboardType(.decimalPad)
@@ -206,7 +219,8 @@ struct LoggerSheetView: View {
                     .accessibilityLabel(unitsKg ? "Weight in kilograms" : "Weight in pounds")
                     .accessibilityIdentifier("weightInput")
                     .padding(.vertical, 10)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 48)
+                    .foregroundStyle(style.text)
                 Text(unitsKg ? "kg" : "lb").foregroundStyle(style.muted)
                     .accessibilityHidden(true)
             }
@@ -219,7 +233,10 @@ struct LoggerSheetView: View {
               onDecrement: { adjustWeight(by: -increment) }
             Divider()
             Stepper(value: $reps, in: 1...100) {
-                Text("Reps: \(reps)").monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                Text("Reps: \(reps)")
+                    .foregroundStyle(style.text)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(minHeight: 44)
             if enableRIR || editing?.rir != nil {
@@ -248,7 +265,7 @@ struct LoggerSheetView: View {
 
     private var savedSets: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Saved sets").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Saved sets").font(.headline).foregroundStyle(style.text).accessibilityAddTraits(.isHeader)
             ForEach(sortedLogs) { log in
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Set \(log.setIdx)").font(.subheadline.weight(.semibold))

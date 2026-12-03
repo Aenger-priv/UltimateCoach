@@ -32,16 +32,21 @@ struct CoachStyle {
 
 struct CoachCard: ViewModifier {
     @Environment(\.coachStyle) private var style
+    var showsArtwork = false
 
     func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(style.surface, in: RoundedRectangle(cornerRadius: 20))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20).strokeBorder(style.stroke)
-                    .allowsHitTesting(false)
-            }
+        VStack(spacing: 0) {
+            if showsArtwork { NordicWorkoutArtwork() }
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+        }
+        .background(style.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20).strokeBorder(style.stroke)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -75,8 +80,21 @@ private struct CoachBackground: ViewModifier {
     }
 }
 
+private struct CoachBar: ViewModifier {
+    @Environment(\.coachAppearance) private var appearance
+
+    func body(content: Content) -> some View {
+        let background = appearance == .nordicClub ? AnyShapeStyle(appearance.style.background) : AnyShapeStyle(.bar)
+        content.background(background)
+    }
+}
+
 extension View {
-    func coachCard() -> some View { modifier(CoachCard()) }
+    func coachCard(showsArtwork: Bool = false) -> some View {
+        modifier(CoachCard(showsArtwork: showsArtwork))
+    }
+
+    func coachBar() -> some View { modifier(CoachBar()) }
 
     func coachPage() -> some View {
         self.frame(maxWidth: 620)

@@ -3,6 +3,7 @@ import SwiftData
 
 struct TodayView: View {
     @Environment(\.coachStyle) private var style
+    @Environment(\.coachAppearance) private var appearance
     @Environment(\.modelContext) private var context
     @Query(sort: \DayPlan.date) private var allDays: [DayPlan]
     @Query private var programs: [Program]
@@ -117,12 +118,16 @@ struct TodayView: View {
     }
 
     private func workoutCard(_ day: DayPlan, eyebrow: String, action: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let showsArtwork = appearance == .nordicClub
+        return VStack(alignment: .leading, spacing: 14) {
             Label(eyebrow, systemImage: "bolt.fill")
                 .font(.caption.weight(.bold)).tracking(1)
                 .foregroundStyle(style.accent)
             Text(day.isDeload ? "Deload · \(day.workoutTitle)" : "Week \(day.weekIdx) · \(day.workoutTitle)")
                 .font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                .foregroundStyle(style.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(showsArtwork ? "nordicWorkoutHero" : "todayWorkoutTitle")
             if let date = day.date, !Calendar.current.isDate(date, inSameDayAs: currentDate) {
                 Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                     .foregroundStyle(style.muted)
@@ -139,7 +144,7 @@ struct TodayView: View {
             }
             .buttonStyle(CoachActionStyle())
         }
-        .coachCard()
+        .coachCard(showsArtwork: showsArtwork)
     }
 
     private func isToday(_ day: DayPlan) -> Bool {
