@@ -17,7 +17,7 @@ struct UltimateCoachApp: App {
                         Label("Could not open workouts", systemImage: "externaldrive.badge.exclamationmark")
                             .font(.title2.bold())
                         Text("Your data remains on this device. Try opening the workout store again.")
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(CoachStyle.classic.muted)
                         Button("Try again", systemImage: "arrow.clockwise") {
                             store = Result { try Self.makeStore() }
                         }
@@ -42,6 +42,9 @@ struct UltimateCoachApp: App {
                                   ExerciseLog.self, ProgressionRule.self, PhaseState.self, Conditioning.self,
                                   configurations: ModelConfiguration(isStoredInMemoryOnly: testStore))
         #if DEBUG
+        if testStore, ProcessInfo.processInfo.arguments.contains("--reset-appearance") {
+            UserDefaults.standard.removeObject(forKey: CoachAppearance.storageKey)
+        }
         if testStore, ProcessInfo.processInfo.arguments.contains("--rest-offer") {
             let context = container.mainContext
             let program = try SeedData.startCycle(.strength, starts: .now, context: context)
@@ -51,6 +54,10 @@ struct UltimateCoachApp: App {
                 _ = try WorkoutLogging.logSet(exercise: lift, kilograms: weight, reps: lift.targetRepsMin, rir: 2,
                                               barbellIncrement: 2.5, dumbbellIncrement: 2, context: context,
                                               adaptiveRest: true, restDraw: { 0 })
+                if ProcessInfo.processInfo.arguments.contains("--long-exercise-name") {
+                    lift.template.name = "Single-Arm Dumbbell Row with Chest Support"
+                    try context.save()
+                }
             }
         } else if testStore, ProcessInfo.processInfo.arguments.contains("--cycle-progress") {
             try seedCycleProgress(in: container.mainContext)

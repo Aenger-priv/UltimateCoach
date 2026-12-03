@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct CycleActions: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.modelContext) private var context
     let program: Program
     let now: Date
@@ -16,11 +17,11 @@ struct CycleActions: View {
             case .deload:
                 Text("Deload week").font(.headline)
                 Text("Use fewer sets and lighter weights. Aim to finish with at least four reps in reserve.")
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
             case .readyForNextTrack:
                 Text("Plan your next cycle").font(.headline)
                 Text("Suggested: \((program.track ?? .hypertrophy).alternate.title). Your past workouts stay in Progress.")
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
                 Button("Choose next track", systemImage: "arrow.right") { choosingTrack = true }
                     .buttonStyle(CoachActionStyle())
                 if program.deloadWeek == nil {

@@ -25,6 +25,8 @@ Use `xcrun simctl list devices available` to choose another installed simulator.
 - **Conditioning → Set up RowErg** prepares the rowing target for a Concept2 PM5 over Bluetooth. Choose a duration for timed ranges or follow the manual setup in ErgData. Rowing results are logged in UltimateCoach after the workout. See the [RowErg setup guide](docs/CONCEPT2.md).
 - **Settings** sets weight units and increments, previews schedule moves, and exports or restores backups. The optional coach whistle under **Rest timer** uses iPhone notifications, including when the screen is locked. Enable **Adaptive rest suggestions** there to try an occasional extra-rest cue after hard sets. [How the timer learns](docs/ADAPTIVE_REST.md). Preferences are stored separately from workout backups.
 
+Under **Settings → Appearance**, choose **Classic** (the default) or **Nordic Club**. You can switch during a workout and keep its progress. The app remembers your choice on this device.
+
 The rest whistle is a shortened, quieter edit of [Referee whistle blow, gymnasium.wav by SpliceSound](https://freesound.org/people/SpliceSound/sounds/218318/), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Choose Hypertrophy or Strength before starting. After the deload, the app suggests the opposite track and lets you choose either one. See the [programming and research notes](docs/TRAINING_TRACKS.md) and [original revival audit](docs/REVIVAL_PLAN.md).

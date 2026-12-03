@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct TargetLoadSheet: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.locale) private var locale
@@ -25,7 +26,7 @@ struct TargetLoadSheet: View {
                              ? "Enter added weight only. Enter 0 for bodyweight."
                              : "This weight applies to this workout.")
                             .font(.subheadline)
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(style.muted)
                     }
                     .coachCard()
                     Button("Save target weight", systemImage: "checkmark") { save() }

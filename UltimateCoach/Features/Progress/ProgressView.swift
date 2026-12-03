@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ProgressScreen: View {
+    @Environment(\.coachStyle) private var style
     @Query private var days: [DayPlan]
     @Query private var programs: [Program]
     @Environment(\.scenePhase) private var scenePhase
@@ -19,7 +20,7 @@ struct ProgressScreen: View {
                 if history.isEmpty {
                     Section("Workout history") {
                         Text("Your saved sets and conditioning will appear here.")
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(style.muted)
                     }
                 } else {
                     let groups = ExerciseTrendGroup.collect(from: history)
@@ -32,7 +33,7 @@ struct ProgressScreen: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(group.id.name).font(.headline)
                                         Text(group.id.equipment.capitalized)
-                                            .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                                            .font(.subheadline).foregroundStyle(style.muted)
                                     }
                                     .padding(.vertical, 5)
                                 }
@@ -62,16 +63,16 @@ struct ProgressScreen: View {
             Text(day.isDeload ? "Deload · Day \(day.dayIdx)" : "Week \(day.weekIdx) · Day \(day.dayIdx)")
                 .font(.headline)
             Text((day.program.track ?? .hypertrophy).title + " · " + historyStatus(day))
-                .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                .font(.subheadline).foregroundStyle(style.muted)
             if let date = day.activityDate {
                 Text(date.formatted(date: .abbreviated, time: .omitted))
             }
             if day.loggedSets > 0 {
                 Text(day.loggedSets == 1 ? "1 set saved" : "\(day.loggedSets) sets saved")
-                    .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    .font(.subheadline).foregroundStyle(style.muted)
             }
             if let minutes = day.conditioning?.loggedMinutes {
-                Text("Conditioning · \(minutes) min").font(.subheadline).foregroundStyle(CoachStyle.muted)
+                Text("Conditioning · \(minutes) min").font(.subheadline).foregroundStyle(style.muted)
             }
         }
         .padding(.vertical, 5)

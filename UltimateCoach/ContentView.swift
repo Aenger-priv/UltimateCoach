@@ -4,6 +4,7 @@ import SwiftData
 struct ContentView: View {
     @Query private var programs: [Program]
     @AppStorage("rest_whistle") private var restWhistle = false
+    @AppStorage(CoachAppearance.storageKey) private var appearance = CoachAppearance.classic
 
     private var whistleDeadline: Date? {
         guard restWhistle, let program = programs.first(where: { !$0.isArchived }) else { return nil }
@@ -24,7 +25,8 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .tint(CoachStyle.accent)
+        .tint(appearance.style.accent)
+        .environment(\.coachAppearance, appearance)
         .onChange(of: whistleDeadline, initial: true) { _, deadline in RestWhistle.schedule(for: deadline) }
     }
 }

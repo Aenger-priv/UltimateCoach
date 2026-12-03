@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ProgramScreen: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.modelContext) private var context
     @Query private var programs: [Program]
     @State private var selectedWeek: Int?
@@ -24,7 +25,7 @@ struct ProgramScreen: View {
                             Text(program.deloadWeek == nil
                                  ? "\(program.trainingWeeks) training weeks"
                                  : "\(program.trainingWeeks) training weeks + deload")
-                                .foregroundStyle(CoachStyle.muted)
+                                .foregroundStyle(style.muted)
                             CycleCompletionBar(workouts: .init(program: program, now: now))
                                 .padding(.top, 4)
                         }
@@ -56,7 +57,7 @@ struct ProgramScreen: View {
                                     if let date = day.date { Text(date.formatted(date: .complete, time: .omitted)) }
                                     Text(day.status.rawValue)
                                         .font(.subheadline)
-                                        .foregroundStyle(day.status == .inProgress ? CoachStyle.accent : CoachStyle.muted)
+                                        .foregroundStyle(day.status == .inProgress ? style.accent : style.muted)
                                 }
                                 .padding(.vertical, 4)
                             }
@@ -72,7 +73,7 @@ struct ProgramScreen: View {
                 } else if let archived = Program.latestArchived(in: programs) {
                     Section {
                         Text("Your saved workouts are in Progress.")
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(style.muted)
                         Button("Choose next track", systemImage: "arrow.right") { restartFrom = archived }
                             .buttonStyle(CoachActionStyle())
                     } header: {

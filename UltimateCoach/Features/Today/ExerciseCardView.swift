@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ExerciseCardView: View {
+    @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
     let exercise: DayExercise
     var onLog: () -> Void
@@ -28,15 +29,15 @@ struct ExerciseCardView: View {
                 }
             }
             Text("\(exercise.sets) sets · \(exercise.targetRepsMin)–\(exercise.targetRepsMax) reps")
-                .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                .font(.subheadline).foregroundStyle(style.muted)
             if let weight = exercise.targetWeight {
                 Text(WeightUnit.formatted(weight, useKilograms: unitsKg))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
             } else {
-                Text("Bodyweight").font(.subheadline).foregroundStyle(CoachStyle.muted)
+                Text("Bodyweight").font(.subheadline).foregroundStyle(style.muted)
             }
             if let note = exercise.targetNote {
-                Text(note).font(.footnote).foregroundStyle(CoachStyle.muted)
+                Text(note).font(.footnote).foregroundStyle(style.muted)
             }
             if !exercise.day.program.isArchived && exercise.day.status == .planned && exercise.logs.isEmpty {
                 Button("Edit target weight", systemImage: "slider.horizontal.3", action: onEditTarget)

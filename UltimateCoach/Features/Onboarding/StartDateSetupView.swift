@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct StartDateSetupView: View {
+    @Environment(\.coachStyle) private var style
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let previous: Program?
@@ -32,17 +33,17 @@ struct StartDateSetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Image(systemName: "dumbbell.fill")
-                        .font(.largeTitle.weight(.semibold)).foregroundStyle(CoachStyle.accent)
+                        .font(.largeTitle.weight(.semibold)).foregroundStyle(style.accent)
                         .accessibilityHidden(true)
                     Text(previous == nil ? "Choose your training track" : "Choose your next track")
                         .font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Text("12 training weeks · 4 sessions per week · 1 lighter week")
-                        .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                        .font(.subheadline).foregroundStyle(style.muted)
                     if let previous {
                         Text(previous.isArchived
                              ? "Your new cycle starts at Week 1 with fresh weight targets. Your old workouts are in Progress."
                              : "\((previous.track ?? .hypertrophy).alternate.title) is suggested after your last cycle. You can repeat either track.")
-                            .foregroundStyle(CoachStyle.muted)
+                            .foregroundStyle(style.muted)
                     }
                     ForEach(TrainingTrack.allCases) { track in
                         trackCard(track)
@@ -54,7 +55,7 @@ struct StartDateSetupView: View {
                             DatePicker("Start date", selection: $selectedDate, in: minimumDate..., displayedComponents: .date)
                         }
                         Text("Review the starting weights before lifting. You can edit each planned weight.")
-                            .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            .font(.subheadline).foregroundStyle(style.muted)
                     }
                     .coachCard()
                     Button(previous == nil && !changeDate ? "Use Today" : "Start \(selectedTrack.title) cycle",
@@ -82,12 +83,12 @@ struct StartDateSetupView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(track.title).font(.headline)
-                    Text(track.summary).font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    Text(track.summary).font(.subheadline).foregroundStyle(style.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? CoachStyle.accent : CoachStyle.muted)
+                    .foregroundStyle(selected ? style.accent : style.muted)
                     .accessibilityHidden(true)
             }
             .coachCard()

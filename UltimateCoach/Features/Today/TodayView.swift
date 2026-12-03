@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 
 struct TodayView: View {
+    @Environment(\.coachStyle) private var style
+    @Environment(\.coachAppearance) private var appearance
     @Environment(\.modelContext) private var context
     @Query(sort: \DayPlan.date) private var allDays: [DayPlan]
     @Query private var programs: [Program]
@@ -20,7 +22,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(currentDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(CoachStyle.muted)
+                        .foregroundStyle(style.muted)
                     if let active = days.first(where: { $0.status == .inProgress }) {
                         workoutCard(active, eyebrow: "IN PROGRESS", action: "Resume workout")
                     } else if let program = activeProgram, program.stage(now: currentDate) == .readyForNextTrack {
@@ -34,7 +36,7 @@ struct TodayView: View {
                     } else if activeProgram == nil, let archived = Program.latestArchived(in: programs) {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Ready for a new program").font(.title2.bold())
-                            Text("Your saved workouts are in Progress.").foregroundStyle(CoachStyle.muted)
+                            Text("Your saved workouts are in Progress.").foregroundStyle(style.muted)
                             Button("Choose next track", systemImage: "arrow.right") { restartFrom = archived }
                                 .buttonStyle(CoachActionStyle())
                         }
@@ -43,7 +45,7 @@ struct TodayView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("No upcoming workouts").font(.title2.bold())
                             Text("Open Program to review your schedule and revisit missed workouts.")
-                                .foregroundStyle(CoachStyle.muted)
+                                .foregroundStyle(style.muted)
                         }
                         .coachCard()
                     }
@@ -61,12 +63,12 @@ struct TodayView: View {
                                         Text(day.isDeload ? "Deload · Day \(day.dayIdx)" : "Week \(day.weekIdx) · Day \(day.dayIdx)").font(.headline)
                                         if let date = day.date {
                                             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                                                .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                                                .font(.subheadline).foregroundStyle(style.muted)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                        .foregroundStyle(CoachStyle.muted).accessibilityHidden(true)
+                                        .foregroundStyle(style.muted).accessibilityHidden(true)
                                 }
                                 .coachCard()
                             }
@@ -104,7 +106,7 @@ struct TodayView: View {
             Text("Week \(day.weekIdx) · \(day.workoutTitle)")
             if let date = day.date {
                 Text(date.formatted(date: .abbreviated, time: .omitted))
-                    .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    .font(.subheadline).foregroundStyle(style.muted)
             }
             Button("Reschedule", systemImage: "calendar") { rescheduling = day }
                 .buttonStyle(CoachActionStyle(primary: false))
@@ -116,18 +118,22 @@ struct TodayView: View {
     }
 
     private func workoutCard(_ day: DayPlan, eyebrow: String, action: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let showsArtwork = appearance == .nordicClub
+        return VStack(alignment: .leading, spacing: 14) {
             Label(eyebrow, systemImage: "bolt.fill")
                 .font(.caption.weight(.bold)).tracking(1)
-                .foregroundStyle(CoachStyle.accent)
+                .foregroundStyle(style.accent)
             Text(day.isDeload ? "Deload · \(day.workoutTitle)" : "Week \(day.weekIdx) · \(day.workoutTitle)")
                 .font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                .foregroundStyle(style.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(showsArtwork ? "nordicWorkoutHero" : "todayWorkoutTitle")
             if let date = day.date, !Calendar.current.isDate(date, inSameDayAs: currentDate) {
                 Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
             }
             Text("\(day.exercises.count) exercises · \(day.plannedSets) sets")
-                .foregroundStyle(CoachStyle.muted)
+                .foregroundStyle(style.muted)
             if day.status == .inProgress, day.plannedSets > 0 {
                 ProgressView(value: min(Double(day.loggedSets) / Double(day.plannedSets), 1))
                     .accessibilityLabel("Workout progress")
@@ -138,7 +144,7 @@ struct TodayView: View {
             }
             .buttonStyle(CoachActionStyle())
         }
-        .coachCard()
+        .coachCard(showsArtwork: showsArtwork)
     }
 
     private func isToday(_ day: DayPlan) -> Bool {

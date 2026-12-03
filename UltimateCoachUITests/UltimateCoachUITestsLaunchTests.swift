@@ -4,7 +4,8 @@ final class UltimateCoachUITestsLaunchTests: XCTestCase {
     @MainActor
     func testLargeTextLoggerCanSave() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["--ui-testing", "-coach_appearance", "classic", "-UIPreferredContentSizeCategoryName",
+                               "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let start = app.buttons["Use Today"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))

@@ -3,6 +3,7 @@ import SwiftData
 import Charts
 
 struct ExerciseTrendScreen: View {
+    @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
     @State private var metric: ExerciseTrendMetric
     let group: ExerciseTrendGroup
@@ -49,7 +50,7 @@ struct ExerciseTrendScreen: View {
             .accessibilityValue(metric.title)
             .accessibilityIdentifier("exerciseTrendMetric")
 
-            Text(metric.description).font(.subheadline).foregroundStyle(CoachStyle.muted)
+            Text(metric.description).font(.subheadline).foregroundStyle(style.muted)
             if points.count >= 2 {
                 trendChart(points)
             }
@@ -61,16 +62,16 @@ struct ExerciseTrendScreen: View {
                          (latest.session.day.program.track ?? .hypertrophy).title)
                     if metric.isWeight { Text("From \(setSummary(latest.log))") }
                 }
-                .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                .font(.subheadline).foregroundStyle(style.muted)
             }
             if points.count == 1 {
                 Text("Log another qualifying workout to see a trend.")
-                    .font(.subheadline).foregroundStyle(CoachStyle.muted)
+                    .font(.subheadline).foregroundStyle(style.muted)
             } else if points.isEmpty {
-                Text("No qualifying sets yet.").font(.subheadline).foregroundStyle(CoachStyle.muted)
+                Text("No qualifying sets yet.").font(.subheadline).foregroundStyle(style.muted)
             }
             Text("Charts exclude deload workouts. You can review those sets below.")
-                .font(.footnote).foregroundStyle(CoachStyle.muted)
+                .font(.footnote).foregroundStyle(style.muted)
         }
         .coachCard()
     }
@@ -80,11 +81,11 @@ struct ExerciseTrendScreen: View {
         return Chart(points) { point in
             LineMark(x: .value("Workout date", point.date),
                      y: .value(metric.title, plottedValue(point.value)))
-                .foregroundStyle(CoachStyle.accent)
+                .foregroundStyle(style.accent)
                 .accessibilityHidden(true)
             PointMark(x: .value("Workout date", point.date),
                       y: .value(metric.title, plottedValue(point.value)))
-                .foregroundStyle(CoachStyle.accent)
+                .foregroundStyle(style.accent)
                 .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted))
                 .accessibilityValue(display(point.value))
         }
@@ -115,7 +116,7 @@ struct ExerciseTrendScreen: View {
             if let date = session.lastSetAt {
                 Text(date.formatted(date: .abbreviated, time: .omitted)).font(.headline)
             }
-            Text(session.sessionSubtitle).font(.subheadline).foregroundStyle(CoachStyle.muted)
+            Text(session.sessionSubtitle).font(.subheadline).foregroundStyle(style.muted)
             ForEach(session.exercises) { exercise in
                 ForEach(exercise.logs.sorted { $0.setIdx < $1.setIdx }) { log in
                     VStack(alignment: .leading, spacing: 2) {
@@ -124,7 +125,7 @@ struct ExerciseTrendScreen: View {
                             Text("\(reserve.formatted()) reps in reserve").font(.footnote)
                         }
                     }
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
                 }
             }
         }

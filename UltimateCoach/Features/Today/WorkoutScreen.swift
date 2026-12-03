@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 
 struct WorkoutScreen: View {
+    @Environment(\.coachStyle) private var style
+    @Environment(\.coachAppearance) private var appearance
     @AppStorage("adaptive_rest") private var adaptiveRest = false
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -28,11 +30,7 @@ struct WorkoutScreen: View {
         .navigationTitle("Workout")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if day.status == .inProgress, selectedExercise == nil, let deadline = day.restUntil {
-                RestTimer(deadline: deadline, suggestion: adaptiveRest && day.hasRestSuggestion,
-                          onExtend: { attempt { try WorkoutSession.extendRest(day, context: context, adaptiveRest: adaptiveRest) } },
-                          onEnd: { attempt { try WorkoutSession.endRest(day, context: context) } })
-            }
+            if !typeSize.isAccessibilitySize { restTimer }
         }
         .safeAreaInset(edge: .bottom) { workoutActions }
         .sheet(item: $selectedExercise) { WorkoutLogger(exercise: $0, lastSaved: $lastSaved) }
@@ -57,6 +55,7 @@ struct WorkoutScreen: View {
 
     private var workoutContent: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if typeSize.isAccessibilitySize { restTimer }
             summary.id("workoutSummary")
             if day.status == .finished { completionSummary }
             if day.status == .planned && !day.program.isArchived {
@@ -119,7 +118,18 @@ struct WorkoutScreen: View {
             .padding(.vertical, 8)
             .frame(maxWidth: 656)
             .frame(maxWidth: .infinity)
-            .background(.bar)
+            .coachBar()
+        }
+    }
+
+    @ViewBuilder
+    private var restTimer: some View {
+        if day.status == .inProgress, selectedExercise == nil, let deadline = day.restUntil {
+            RestTimer(deadline: deadline, suggestion: adaptiveRest && day.hasRestSuggestion, onExtend: {
+                attempt { try WorkoutSession.extendRest(day, context: context, adaptiveRest: adaptiveRest) }
+            }, onEnd: {
+                attempt { try WorkoutSession.endRest(day, context: context) }
+            })
         }
     }
 
@@ -135,7 +145,7 @@ struct WorkoutScreen: View {
                         Text(exercise.template.name + (weight.map { " · " + $0 } ?? ""))
                             .font(.subheadline.weight(.semibold))
                         if let note = exercise.targetNote {
-                            Text(note).font(.subheadline).foregroundStyle(CoachStyle.muted)
+                            Text(note).font(.subheadline).foregroundStyle(style.muted)
                         }
                     }
                 }
@@ -145,23 +155,38 @@ struct WorkoutScreen: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(day.program.isArchived && day.status == .planned ? "Archived" : day.status.rawValue)
-                .font(.subheadline.weight(.semibold)).foregroundStyle(CoachStyle.accent)
+        let showsArtwork = appearance == .nordicClub && day.status == .finished
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if showsArtwork {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                Text(day.program.isArchived && day.status == .planned ? "Archived" : day.status.rawValue)
+                    .font(showsArtwork ? .title2.bold() : .subheadline.weight(.semibold))
+            }
+            .foregroundStyle(style.accent)
             Text(day.isDeload ? "Deload · \(day.workoutTitle)" : "Week \(day.weekIdx) · \(day.workoutTitle)")
                 .font(.title.bold()).accessibilityAddTraits(.isHeader)
-            if let date = day.date { Text(date.formatted(date: .complete, time: .omitted)) }
+                .foregroundStyle(style.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(showsArtwork ? "nordicWorkoutSummary" : "workoutTitle")
+            if let date = day.date {
+                Text(date.formatted(date: .complete, time: .omitted))
+                    .foregroundStyle(style.text)
+            }
             if day.isDeload {
                 Text("Leave at least four reps in reserve. Use a lighter load or stop earlier if needed.")
-                    .foregroundStyle(CoachStyle.muted)
+                    .foregroundStyle(style.muted)
             }
             Text("\(day.loggedSets) of \(day.plannedSets) sets saved")
-                .foregroundStyle(CoachStyle.muted)
+                .foregroundStyle(style.muted)
             if let minutes = day.conditioning?.loggedMinutes {
-                Text("\(minutes) min conditioning saved").foregroundStyle(CoachStyle.muted)
+                Text("\(minutes) min conditioning saved").foregroundStyle(style.muted)
             }
         }
-        .coachCard()
+        .coachCard(showsArtwork: showsArtwork)
     }
 
     private func finishWorkout() {
