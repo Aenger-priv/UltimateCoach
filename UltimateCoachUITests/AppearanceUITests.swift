@@ -59,7 +59,7 @@ final class AppearanceUITests: XCTestCase {
         app.tabBars.buttons["Today"].tap()
         XCTAssertFalse(nordicHero.exists)
         app.buttons["View workout"].tap()
-        XCTAssertTrue(app.staticTexts["Finished"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Finished early"].waitForExistence(timeout: 5))
         XCTAssertTrue(setsSaved.exists)
         XCTAssertFalse(nordicSummary.exists)
         capture("classic-summary", app: app)
@@ -105,7 +105,7 @@ final class AppearanceUITests: XCTestCase {
         resume.tap()
         openLogger(app)
 
-        let exercise = app.staticTexts["Single-Arm Dumbbell Row with Chest Support"]
+        let exercise = app.staticTexts["loggerExerciseTitle"]
         XCTAssertTrue(exercise.exists)
         let offer = app.buttons["Suggested: add 30 seconds"]
         let end = app.buttons["End rest"]
@@ -122,31 +122,23 @@ final class AppearanceUITests: XCTestCase {
         if !enterWeightDuringRest {
             end.tap()
             XCTAssertTrue(end.waitForNonExistence(timeout: 5))
-            XCTAssertTrue(exercise.isHittable)
+            assertTitleReadable(exercise, above: save, app: app)
             capture("\(screenshotPrefix)-logger-largest-text-exercise", app: app)
         }
 
         let effort = app.switches["Record reps in reserve"]
-        makeHittable(effort, in: app)
-        // At this size the switch row can count as hittable while its trailing control is under the save bar.
-        for _ in 0..<4 where effort.frame.maxY + 12 > save.frame.minY {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 0.05,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52)))
-        }
-        if enterWeightDuringRest {
-            effort.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        } else {
-            effort.tap()
-        }
+        revealLoggerControl(effort, at: 0.92, above: save, app: app)
+        // Tap the switch track instead of the center of its multiline label.
+        effort.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         let effortHelp = app.staticTexts["How many more reps could you have done?"]
         XCTAssertTrue(effortHelp.waitForExistence(timeout: 5))
         XCTAssertEqual(effort.value as? String, "1")
 
         let weight = app.textFields["weightInput"]
-        makeHittable(weight, in: app, scrollDown: false)
+        revealLoggerControl(weight, at: 0.32, above: save, app: app)
         XCTAssertEqual(weight.label, "Weight in kilograms")
         XCTAssertEqual(end.exists, enterWeightDuringRest)
-        weight.tap()
+        weight.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.keys["0"].waitForExistence(timeout: 5))
         XCTAssertTrue(weight.isHittable)
         app.keyboards.keys["0"].tap()
@@ -161,15 +153,69 @@ final class AppearanceUITests: XCTestCase {
         XCTAssertEqual(save.label, "Save set 2")
 
         if enterWeightDuringRest {
-            makeHittable(end, in: app, scrollDown: false)
+            revealLoggerControl(end, at: 0.5, above: save, app: app)
+            let endFrame = end.frame
+            let tapY = endFrame.midY
+            XCTAssertGreaterThan(tapY, app.navigationBars["Set log"].frame.maxY)
+            XCTAssertLessThan(tapY, save.frame.minY)
+            XCTAssertTrue(end.isHittable)
+            capture("\(screenshotPrefix)-logger-largest-text-before-end-rest", app: app)
             end.tap()
             XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+            capture("\(screenshotPrefix)-logger-largest-text-after-end-rest", app: app)
             app.buttons["Done"].firstMatch.tap()
             openLogger(app)
             XCTAssertFalse(end.exists)
-            XCTAssertTrue(exercise.isHittable)
+            assertTitleReadable(exercise, above: save, app: app)
             capture("\(screenshotPrefix)-logger-largest-text-exercise", app: app)
         }
+    }
+
+    @MainActor
+    private func revealLoggerControl(_ control: XCUIElement, at offsetX: CGFloat,
+                                     above save: XCUIElement, app: XCUIApplication) {
+        XCTAssertTrue(control.exists)
+        let top = app.navigationBars["Set log"].frame.maxY + 6
+        let bottom = save.frame.minY - 6
+        let viewport = CGRect(x: app.frame.minX, y: top, width: app.frame.width, height: bottom - top)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let center = origin.withOffset(CGVector(dx: viewport.midX - app.frame.minX, dy: viewport.midY - app.frame.minY))
+        let maxDrag = viewport.height * 0.39
+        for _ in 0..<16 {
+            let frame = control.frame
+            let touchPoint = CGPoint(x: frame.minX + frame.width * offsetX, y: frame.midY)
+            if !frame.isEmpty, viewport.insetBy(dx: 4, dy: 26).contains(touchPoint) { return }
+            let drag = min(max(viewport.midY - touchPoint.y, -maxDrag), maxDrag)
+            let destination = center.withOffset(CGVector(dx: 0, dy: drag))
+            center.press(forDuration: 0.05, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTFail("Logger control \(control) at \(control.frame) could not be reached inside \(viewport)")
+    }
+
+    @MainActor
+    private func assertTitleReadable(_ title: XCUIElement, above save: XCUIElement, app: XCUIApplication) {
+        XCTAssertTrue(title.exists)
+        XCTAssertEqual(title.label, "Single-Arm Dumbbell Row with Chest Support")
+        let toolbar = app.navigationBars["Set log"]
+        let top = max(toolbar.frame.maxY, app.frame.minY)
+        let available = CGRect(x: app.frame.minX, y: top, width: app.frame.width, height: save.frame.minY - top)
+        XCTAssertGreaterThan(available.height, 0)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let lower = origin.withOffset(CGVector(dx: available.midX - app.frame.minX,
+                                              dy: available.minY - app.frame.minY + available.height * 0.75))
+        let upper = origin.withOffset(CGVector(dx: available.midX - app.frame.minX,
+                                              dy: available.minY - app.frame.minY + available.height * 0.25))
+        // A static title is readable through the scroll viewport; it does not need a tappable point.
+        for _ in 0..<6 {
+            let frame = title.frame
+            let visible = available.intersection(frame)
+            if frame.height > 0, !visible.isNull, visible.width >= frame.width * 0.97,
+               visible.height >= min(available.height, frame.height) * 0.9 { return }
+            if frame.midY > available.midY { lower.press(forDuration: 0.02, thenDragTo: upper) }
+            else { upper.press(forDuration: 0.02, thenDragTo: lower) }
+        }
+        XCTFail("Exercise title was not readable after scrolling. Title frame: \(title.frame), " +
+                "logger viewport: \(available)")
     }
 
     @MainActor
@@ -207,9 +253,9 @@ final class AppearanceUITests: XCTestCase {
     }
 
     @MainActor
-    private func makeHittable(_ element: XCUIElement, in app: XCUIApplication, scrollDown: Bool = true) {
+    private func makeHittable(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<8 where !element.isHittable {
-            if scrollDown { app.swipeUp() } else { app.swipeDown() }
+            app.swipeUp()
         }
         XCTAssertTrue(element.isHittable)
     }

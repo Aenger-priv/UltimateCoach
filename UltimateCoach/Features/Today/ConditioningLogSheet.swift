@@ -15,6 +15,11 @@ struct ConditioningLogSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(conditioning.protocolText).font(.title3.bold())
+                    if conditioning.day.status == .finished {
+                        Text("Record or correct the conditioning from this finished workout.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Duration in minutes").font(.subheadline.weight(.semibold))
                         TextField("Minutes", text: $duration).keyboardType(.numberPad)

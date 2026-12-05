@@ -22,6 +22,8 @@ struct StartDateSetupView: View {
         Self.earliestStart(after: previous)
     }
 
+    private var startDate: Date { changeDate ? selectedDate : max(Date(), minimumDate) }
+
     private static func earliestStart(after previous: Program?) -> Date {
         guard let previous else { return .distantPast }
         if let archivedAt = previous.archivedAt { return Calendar.current.startOfDay(for: archivedAt) }
@@ -41,8 +43,8 @@ struct StartDateSetupView: View {
                         .font(.subheadline).foregroundStyle(style.muted)
                     if let previous {
                         Text(previous.isArchived
-                             ? "Your new cycle starts at Week 1 with fresh weight targets. Your old workouts are in Progress."
-                             : "\((previous.track ?? .hypertrophy).alternate.title) is suggested after your last cycle. You can repeat either track.")
+                             ? "Your new cycle starts at Week 1. Earlier workouts stay in Progress."
+                             : "The usual next track is \((previous.track ?? .hypertrophy).alternate.title). You can choose either.")
                             .foregroundStyle(style.muted)
                     }
                     ForEach(TrainingTrack.allCases) { track in
@@ -53,14 +55,31 @@ struct StartDateSetupView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         if changeDate {
                             DatePicker("Start date", selection: $selectedDate, in: minimumDate..., displayedComponents: .date)
+                        } else {
+                            Text("Starts \(startDate.formatted(date: .complete, time: .omitted))")
+                                .font(.subheadline.weight(.semibold))
                         }
-                        Text("Review the starting weights before lifting. You can edit each planned weight.")
+                        if let schedule = try? SeedData.firstWeekSchedule(for: selectedTrack, starting: startDate) {
+                            DisclosureGroup("First week schedule") {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(schedule) { session in
+                                        Text("\(session.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) · \(session.exerciseCount) lifting exercises")
+                                            .font(.subheadline)
+                                            .foregroundStyle(style.muted)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                                .padding(.top, 8)
+                            }
+                        }
+                        Text("Open your first workout to review and adjust the suggested starting loads.")
                             .font(.subheadline).foregroundStyle(style.muted)
                     }
                     .coachCard()
-                    Button(previous == nil && !changeDate ? "Use Today" : "Start \(selectedTrack.title) cycle",
+                    Button("Start \(selectedTrack.title) cycle",
                            systemImage: "arrow.right") { createCycle() }
                         .buttonStyle(CoachActionStyle())
+                        .accessibilityHint("Starts \(startDate.formatted(date: .complete, time: .omitted))")
                         .accessibilityIdentifier("createCycle")
                     if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
                 }
@@ -103,7 +122,7 @@ struct StartDateSetupView: View {
     private func createCycle() {
         errorMessage = nil
         do {
-            try SeedData.startCycle(selectedTrack, starts: changeDate ? selectedDate : max(Date(), minimumDate), context: context)
+            try SeedData.startCycle(selectedTrack, starts: startDate, context: context)
             if previous != nil { dismiss() }
         } catch { errorMessage = error.localizedDescription }
     }

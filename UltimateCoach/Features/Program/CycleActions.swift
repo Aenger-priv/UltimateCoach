@@ -20,7 +20,7 @@ struct CycleActions: View {
                     .foregroundStyle(style.muted)
             case .readyForNextTrack:
                 Text("Plan your next cycle").font(.headline)
-                Text("Suggested: \((program.track ?? .hypertrophy).alternate.title). Your past workouts stay in Progress.")
+                Text("The usual next track is \((program.track ?? .hypertrophy).alternate.title). You can choose either.")
                     .foregroundStyle(style.muted)
                 Button("Choose next track", systemImage: "arrow.right") { choosingTrack = true }
                     .buttonStyle(CoachActionStyle())

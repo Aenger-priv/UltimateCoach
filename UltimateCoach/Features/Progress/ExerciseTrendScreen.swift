@@ -6,6 +6,8 @@ struct ExerciseTrendScreen: View {
     @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
     @State private var metric: ExerciseTrendMetric
+    @State private var selectedDate: Date?
+    @State private var showsRawTrends = false
     let group: ExerciseTrendGroup
 
     init(group: ExerciseTrendGroup) {
@@ -17,7 +19,8 @@ struct ExerciseTrendScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(group.id.name).font(.title.bold()).accessibilityAddTraits(.isHeader)
-                trendCard
+                comparisonCard
+                rawTrends
                 Text("Saved sets").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 ForEach(group.sessions) { session in
                     sessionCard(session)
@@ -30,7 +33,43 @@ struct ExerciseTrendScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var trendCard: some View {
+    private var rawTrends: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                showsRawTrends.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Raw logged trends").font(.headline)
+                    Spacer(minLength: 0)
+                    Image(systemName: showsRawTrends ? "chevron.up" : "chevron.down")
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(style.accent)
+            .accessibilityValue(showsRawTrends ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier("rawTrendDisclosure")
+            if showsRawTrends { trendContent.padding(.top, 12) }
+        }
+        .coachCard()
+    }
+
+    private var comparisonCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Latest comparable sets").font(.headline).accessibilityAddTraits(.isHeader)
+            if let comparison = group.latestComparison {
+                LiftComparisonView(comparison: comparison)
+            } else {
+                Text("Finish two sessions in the same cycle, workout slot, and prescription with a matching load or rep count. Deloads are excluded.")
+                    .font(.subheadline).foregroundStyle(style.muted)
+            }
+        }
+        .coachCard()
+    }
+
+    private var trendContent: some View {
         let points = group.points(for: metric)
         return VStack(alignment: .leading, spacing: 12) {
             Menu {
@@ -49,20 +88,17 @@ struct ExerciseTrendScreen: View {
             .accessibilityLabel("Trend metric")
             .accessibilityValue(metric.title)
             .accessibilityIdentifier("exerciseTrendMetric")
+            .onChange(of: metric) { selectedDate = nil }
 
             Text(metric.description).font(.subheadline).foregroundStyle(style.muted)
+            Text("Raw points can mix workout slots, tracks, effort, and incomplete workouts.")
+                .font(.footnote).foregroundStyle(style.muted)
+            if let point = nearestPoint(in: points) ?? points.last {
+                pointSummary(point, isSelected: selectedDate != nil)
+            }
             if points.count >= 2 {
                 trendChart(points)
-            }
-            if let latest = points.last {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Latest · \(display(latest.value))").font(.headline)
-                        .accessibilityIdentifier("latestTrendValue")
-                    Text(latest.date.formatted(date: .abbreviated, time: .omitted) + " · " +
-                         (latest.session.day.program.track ?? .hypertrophy).title)
-                    if metric.isWeight { Text("From \(setSummary(latest.log))") }
-                }
-                .font(.subheadline).foregroundStyle(style.muted)
+                Text("Select a point to review its set.").font(.footnote).foregroundStyle(style.muted)
             }
             if points.count == 1 {
                 Text("Log another qualifying workout to see a trend.")
@@ -73,27 +109,44 @@ struct ExerciseTrendScreen: View {
             Text("Charts exclude deload workouts. You can review those sets below.")
                 .font(.footnote).foregroundStyle(style.muted)
         }
-        .coachCard()
+    }
+
+    private func pointSummary(_ point: ExerciseTrendGroup.Point, isSelected: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(isSelected ? "Selected" : "Latest") · \(display(point.value))").font(.headline)
+                .accessibilityIdentifier("latestTrendValue")
+            Text(point.date.formatted(date: .abbreviated, time: .omitted) + " · " + point.session.sessionSubtitle)
+            Text(setSummary(point.log))
+            Text(LiftComparisonView.effortDescription(point.log.rir))
+        }
+        .font(.subheadline).foregroundStyle(style.muted)
+    }
+
+    private func nearestPoint(in points: [ExerciseTrendGroup.Point]) -> ExerciseTrendGroup.Point? {
+        guard let selectedDate else { return nil }
+        return points.min { abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate)) }
     }
 
     private func trendChart(_ points: [ExerciseTrendGroup.Point]) -> some View {
         let unit = metric.isWeight ? (unitsKg ? "kg" : "lb") : "reps"
+        let selected = nearestPoint(in: points)?.id
         return Chart(points) { point in
-            LineMark(x: .value("Workout date", point.date),
-                     y: .value(metric.title, plottedValue(point.value)))
-                .foregroundStyle(style.accent)
-                .accessibilityHidden(true)
             PointMark(x: .value("Workout date", point.date),
                       y: .value(metric.title, plottedValue(point.value)))
                 .foregroundStyle(style.accent)
-                .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted))
-                .accessibilityValue(display(point.value))
+                .symbolSize(point.id == selected ? 100 : 48)
+                .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted) + " · "
+                                    + point.session.sessionSubtitle)
+                .accessibilityValue(display(point.value) + " · " + setSummary(point.log) + " · "
+                                    + LiftComparisonView.effortDescription(point.log.rir))
         }
+        .chartXSelection(value: $selectedDate)
         .chartXScale(domain: dateDomain(points))
         .chartYScale(domain: valueDomain(points))
         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
         .chartYAxisLabel(unit, position: .topLeading)
         .accessibilityLabel(metric.title)
+        .accessibilityIdentifier("rawTrendChart")
         .frame(height: 205)
     }
 
@@ -133,12 +186,8 @@ struct ExerciseTrendScreen: View {
     }
 
     private func setSummary(_ log: ExerciseLog) -> String {
-        let reps = "\(log.reps) reps"
-        if let weight = log.actualWeight, weight > 0 {
-            let load = WeightUnit.formatted(weight, useKilograms: unitsKg)
-            return load + (group.id.equipment.lowercased() == "bodyweight" ? " added" : "") + " × " + reps
-        }
-        return reps
+        LiftComparisonView.setDescription(weight: log.actualWeight, reps: log.reps,
+                                          equipment: group.id.equipment, unitsKg: unitsKg)
     }
 
     private func display(_ value: Double) -> String {
@@ -152,9 +201,8 @@ struct ExerciseTrendScreen: View {
 
 private extension ExerciseTrendGroup.Session {
     var sessionSubtitle: String {
-        let track = (day.program.track ?? .hypertrophy).title
-        if day.isDeload { return track + " · Deload" }
-        if day.status == .inProgress { return track + " · In progress" }
-        return track
+        let track = day.program.track?.title ?? "Original program"
+        let deload = day.isDeload ? " · Deload" : ""
+        return "\(track) · \(day.workoutTitle)\(deload) · \(day.progressStatus)"
     }
 }

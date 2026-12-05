@@ -60,7 +60,8 @@ struct TodayView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 5) {
-                                        Text(day.isDeload ? "Deload · Day \(day.dayIdx)" : "Week \(day.weekIdx) · Day \(day.dayIdx)").font(.headline)
+                                        Text(day.isDeload ? "Deload · \(day.workoutTitle)" : "Week \(day.weekIdx) · \(day.workoutTitle)")
+                                            .font(.headline)
                                         if let date = day.date {
                                             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                                                 .font(.subheadline).foregroundStyle(style.muted)
@@ -113,6 +114,11 @@ struct TodayView: View {
             Button("Skip workout") { confirmingSkip = true }
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
+            if missedWorkouts.count > 1 {
+                Text("\(missedWorkouts.count) missed workouts").foregroundStyle(style.muted)
+                NavigationLink("Review missed workouts") { MissedWorkoutsScreen(days: missedWorkouts) }
+                    .buttonStyle(CoachActionStyle(primary: false))
+            }
         }
         .coachCard()
     }
@@ -157,12 +163,11 @@ struct TodayView: View {
 
     private var nextWorkout: DayPlan? { upcoming.first }
 
-    private var missedWorkout: DayPlan? {
-        guard activeProgram?.stage(now: currentDate) != .readyForNextTrack else { return nil }
-        let today = Calendar.current.startOfDay(for: currentDate)
-        return days.last { day in
-            day.status == .planned && !day.hasResults && day.date.map { $0 < today } == true
-        }
+    private var missedWorkout: DayPlan? { missedWorkouts.first }
+
+    private var missedWorkouts: [DayPlan] {
+        guard activeProgram?.stage(now: currentDate) != .readyForNextTrack else { return [] }
+        return MissedWorkoutsScreen.pending(days, asOf: currentDate)
     }
 
     private var laterWorkouts: [DayPlan] {

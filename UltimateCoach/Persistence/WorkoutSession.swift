@@ -144,13 +144,18 @@ enum WorkoutSession {
         try save(context)
     }
 
+    static func canRecordConditioning(_ conditioning: Conditioning) -> Bool {
+        conditioning.day.status == .inProgress || conditioning.day.status == .finished
+    }
+
     static func recordConditioning(_ conditioning: Conditioning, minutes: Int, meters: Int?,
                                    context: ModelContext, now: Date = .now) throws {
-        guard conditioning.day.status == .inProgress else { throw SessionError.invalidStatus }
+        guard canRecordConditioning(conditioning) else { throw SessionError.invalidStatus }
         guard (1...600).contains(minutes), meters.map({ (1...500_000).contains($0) }) ?? true else {
             throw SessionError.invalidConditioning
         }
-        if conditioning.loggedAt == nil { conditioning.loggedAt = now }
+        // A historical correction belongs to the original visit, not the day it was edited.
+        if conditioning.loggedAt == nil { conditioning.loggedAt = conditioning.day.finishedAt ?? now }
         conditioning.loggedMinutes = minutes
         conditioning.loggedMeters = meters
         try save(context)

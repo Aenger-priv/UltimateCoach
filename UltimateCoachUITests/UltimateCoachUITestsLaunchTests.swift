@@ -7,15 +7,17 @@ final class UltimateCoachUITestsLaunchTests: XCTestCase {
         app.launchArguments = ["--ui-testing", "-coach_appearance", "classic", "-UIPreferredContentSizeCategoryName",
                                "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        let start = app.buttons["Use Today"]
+        let start = app.buttons["createCycle"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
-        for _ in 0..<6 where !start.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !start.isHittable { app.swipeUp() }
         start.tap()
         XCTAssertTrue(app.buttons["Open workout"].waitForExistence(timeout: 5))
         if !app.buttons["Open workout"].isHittable { app.swipeUp() }
         app.buttons["Open workout"].tap()
-        if !app.buttons["Start workout"].isHittable { app.swipeUp() }
-        app.buttons["Start workout"].tap()
+        let workoutStart = app.buttons["Start workout"]
+        for _ in 0..<12 where !workoutStart.isHittable { app.swipeUp() }
+        XCTAssertTrue(workoutStart.isHittable)
+        workoutStart.tap()
         let log = app.buttons["Log next set"]
         for _ in 0..<4 where !log.isHittable { app.swipeUp() }
         XCTAssertTrue(log.isHittable)

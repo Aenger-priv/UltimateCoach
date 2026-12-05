@@ -3,12 +3,13 @@ import SwiftUI
 struct CycleDashboard: View {
     @Environment(\.coachStyle) private var style
     @AppStorage("units_kg") private var unitsKg = true
+    @AppStorage(CycleDashboardMetrics.focusStorageKey) private var focusStorageValue = ""
     @Environment(\.dynamicTypeSize) private var typeSize
     let program: Program
     let now: Date
 
     var body: some View {
-        let metrics = CycleDashboardMetrics(program: program, now: now)
+        let metrics = CycleDashboardMetrics(program: program, now: now, focusStorageValue: focusStorageValue)
         Section("Current cycle") {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -21,19 +22,12 @@ struct CycleDashboard: View {
             }
             .padding(.vertical, 6)
 
-            metricRow("Schedule adherence", symbol: "calendar.badge.checkmark") {
+            metricRow("Current schedule through yesterday", symbol: "calendar.badge.checkmark") {
                 if metrics.workouts.scheduledBeforeToday > 0 {
-                    Text("\(metrics.workouts.finishedScheduledBeforeToday) of \(metrics.workouts.scheduledBeforeToday) finished · through yesterday")
+                    Text("\(metrics.workouts.finishedScheduledBeforeToday) of \(metrics.workouts.scheduledBeforeToday) visits finished")
+                    Text("\(metrics.loggedSetsScheduledBeforeToday) of \(metrics.plannedSetsScheduledBeforeToday) prescribed sets logged")
                 } else {
-                    Text("Starts after your first scheduled day.")
-                }
-            }
-            metricRow("Recent performance", symbol: "chart.xyaxis.line") {
-                if let performance = metrics.performance {
-                    Text(performance.name).foregroundStyle(.primary)
-                    Text(performance.comparison(useKilograms: unitsKg))
-                } else {
-                    Text("Finish two comparable workouts with the same lift.")
+                    Text("Shows totals starting the day after your first scheduled workout.")
                 }
             }
             NavigationLink("Cycle details") {
@@ -41,6 +35,51 @@ struct CycleDashboard: View {
             }
             .accessibilityIdentifier("cycleDetails")
         }
+
+        Section("Lift comparison") {
+            if !metrics.focusLifts.isEmpty {
+                focusPicker(metrics)
+            }
+            metricRow(comparisonTitle(metrics), symbol: "chart.xyaxis.line") {
+                if let comparison = metrics.performance {
+                    Text(comparison.summary(useKilograms: unitsKg)).foregroundStyle(.primary)
+                    Text(comparison.previousDate.formatted(date: .abbreviated, time: .omitted)
+                         + " and " + comparison.latestDate.formatted(date: .abbreviated, time: .omitted))
+                    Text(comparison.workoutTitle)
+                } else {
+                    Text("Finish two sessions in the same slot and rep prescription with a matching load or rep count.")
+                }
+            }
+            if let comparison = metrics.performance {
+                NavigationLink("View comparison evidence") {
+                    ScrollView {
+                        LiftComparisonView(comparison: comparison).coachCard().coachPage()
+                    }
+                    .coachBackground()
+                    .navigationTitle("Lift comparison")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+                .accessibilityIdentifier("liftComparisonEvidence")
+            }
+        }
+    }
+
+    private func focusPicker(_ metrics: CycleDashboardMetrics) -> some View {
+        Picker("Focus lift", selection: Binding(
+            get: { metrics.selectedFocus?.storageValue ?? "" },
+            set: { focusStorageValue = $0 }
+        )) {
+            Text("Latest available comparison").tag("")
+            ForEach(metrics.focusLifts) { lift in
+                Text("\(lift.name) · \(lift.equipment.capitalized)").tag(lift.storageValue)
+            }
+        }
+        .pickerStyle(.navigationLink)
+        .accessibilityIdentifier("progressFocusLift")
+    }
+
+    private func comparisonTitle(_ metrics: CycleDashboardMetrics) -> String {
+        metrics.performance?.name ?? metrics.selectedFocus?.name ?? "No comparable sessions yet"
     }
 
     private var cycleStage: String {
@@ -79,27 +118,5 @@ struct CycleDashboard: View {
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension CycleDashboardMetrics.Performance {
-    func comparison(useKilograms: Bool) -> String {
-        switch metric {
-        case .estimatedMax:
-            let previous = WeightUnit.formatted(previousValue, useKilograms: useKilograms)
-            let latest = WeightUnit.formatted(latestValue, useKilograms: useKilograms)
-            return "Estimated max · \(previous) → \(latest)"
-        case .loadAtSameReps:
-            let previous = WeightUnit.formatted(previousValue, useKilograms: useKilograms)
-            let latest = WeightUnit.formatted(latestValue, useKilograms: useKilograms)
-            let load = equipment.lowercased() == "bodyweight" ? " added" : ""
-            return "\(previous) → \(latest)\(load)" + (sharedReps.map { " for \($0) reps" } ?? "")
-        case .repsAtSameLoad:
-            let load = sharedWeight.map { weight in
-                WeightUnit.formatted(weight, useKilograms: useKilograms)
-                    + (equipment.lowercased() == "bodyweight" ? " added" : "")
-            } ?? "bodyweight"
-            return "\(Int(previousValue)) → \(Int(latestValue)) reps at \(load)"
-        }
     }
 }

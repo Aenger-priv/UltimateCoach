@@ -66,6 +66,9 @@ final class DayPlan {
     }
     var loggedSets: Int { exercises.reduce(0) { $0 + $1.logs.count } }
     var plannedSets: Int { exercises.reduce(0) { $0 + $1.sets } }
+    var remainingSets: Int { exercises.reduce(0) { $0 + max(0, $1.sets - $1.logs.count) } }
+    var hasUnloggedConditioning: Bool { conditioning != nil && conditioning?.loggedMinutes == nil }
+    var hasRemainingWork: Bool { remainingSets > 0 || hasUnloggedConditioning }
     var isDeload: Bool { weekIdx == program.deloadWeek }
     var hasResults: Bool { loggedSets > 0 || conditioning?.loggedMinutes != nil }
     var activityDate: Date? {
