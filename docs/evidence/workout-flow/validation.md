@@ -9,17 +9,17 @@
 
 ## Final outcomes
 
-**84 of 85 distinct cases passed** across the regression runs and targeted replays, counting each case once by its XCTest identifier.
+**85 of 85 distinct cases passed** across the regression runs and targeted replays, counting each case once by its XCTest identifier.
 
 | Coverage | Passed | Results |
 | --- | ---: | --- |
 | Unit tests | 66/66 | `full-4.xcresult` |
 | Existing UI regressions, iPhone 15 | 10/10 | Nine passed in `full-4.xcresult`. The remaining onboarding, logging, raw trend and history case passed against the final disclosure in `regression-5.xcresult`. |
-| Focused UI tests, iPhone SE | 8/9 | Four passed in `se-3.xcresult`, two new passes in `se-5.xcresult`, and two new passes in `se-6.xcresult`. |
+| Focused UI tests, iPhone SE | 9/9 | Four passed in `se-3.xcresult`, one in `se-5.xcresult`, two in `se-6.xcresult`, and both largest-text logger tests in `merge-gate-1.xcresult`. |
 
-The focused standard-size tests passed appearance persistence, early start without changing the scheduled date, actual values before saving, pounds readback, logging the last pending conditioning, both appearances' paths from planned workout to history, and populated progress comparisons with relaunch persistence. Classic added conditioning after an early finish. Nordic Club recorded it from the finish prompt and verified the saved set and next scheduled target in the same workout. The Classic largest-text logger case passed end to end.
+The focused standard-size tests passed appearance persistence, early start without changing the scheduled date, actual values before saving, pounds readback, logging the last pending conditioning, both appearances' paths from planned workout to history, and populated progress comparisons with relaunch persistence. Classic added conditioning after an early finish. Nordic Club recorded it from the finish prompt and verified the saved set and next scheduled target in the same workout. Both Accessibility XXXL logger tests passed end to end on the final replay. A manual VoiceOver walkthrough, physical-device testing, and a physical PM5 transfer were outside these simulator checks.
 
-**Remaining failure:** `AppearanceUITests.testNordicLoggerAtLargestTextKeepsRestAndLoggingActionsReachable`, at `AppearanceUITests.swift:158` in `se-6.xcresult`. At Accessibility XXXL, the final case verified stacked rest actions, the effort switch, weight editing on the software keyboard during rest, Save, and Undo. The test then swiped back and tapped **End rest**, but XCTest still found it after the tap. The [recorded frame immediately before the tap](nordic-largest-text-end-rest-diagnostic.png) shows the control mostly behind the translucent navigation bar even though XCUITest called it hittable. An earlier `se-3` trace did clear rest and reopen the logger. The final sequence therefore remains unqualified, and the workflow's remediation cap was reached. A manual VoiceOver walkthrough, physical-device testing, and a physical PM5 transfer were outside these simulator checks.
+The Nordic Accessibility XXXL test previously stopped at **End rest** in `se-6.xcresult`. The [recorded frame before that tap](nordic-largest-text-end-rest-diagnostic.png) shows most of the control behind the translucent navigation bar even though XCUITest called it hittable. After the user asked to complete the merge, the test replay scrolled the button into the unobscured viewport and verified its tap point. The tap cleared rest, and the test confirmed that rest remained cleared after closing and reopening the logger. The two-case `merge-gate-1.xcresult` recorded no failures and `TEST SUCCEEDED`. Classic took 42.394 seconds and Nordic Club took 63.039 seconds.
 
 ## Diagnostic runs
 
@@ -55,7 +55,7 @@ The [early-start screen](early-start-scheduled-and-actual.png) shows both dates.
 | Fully wrapped exercise title | [Classic](classic-logger-largest-text-exercise.png) | [Nordic Club](nordic-logger-largest-text-exercise.png) |
 | Weight, Save values and software keyboard | [Classic](classic-logger-largest-text-keyboard.png) | [Nordic Club](nordic-logger-largest-text-keyboard.png) |
 
-The Nordic full-title image is a frame from the `se-3` simulator recording after rest was cleared. The Nordic rest and keyboard images are XCTest attachments from `se-6`. The largest-text keyboard case appends a digit to the synthetic weight, saves it, and undoes the set.
+All six screenshots in the table are attachments from `merge-gate-1.xcresult`. The same run captured Nordic Club [before tapping End rest](nordic-logger-largest-text-before-end-rest.png) and [after the rest control disappeared](nordic-logger-largest-text-after-end-rest.png). The wrapped-title image was captured after reopening the logger. The largest-text keyboard case appends a digit to the synthetic weight, saves it, and undoes the set.
 
 ## Replay commands
 
@@ -85,6 +85,9 @@ run_tests -destination "$se" -derivedDataPath "$qa/SE" -resultBundlePath "$qa/se
   -only-testing:UltimateCoachUITests/WorkoutFlowUITests/testFocusComparisonUsesActualMatchedSetsAndPersistsAcrossLaunches
 run_tests -destination "$iphone15" -derivedDataPath "$qa/iPhone15" -resultBundlePath "$qa/regression-5.xcresult" \
   -only-testing:UltimateCoachUITests/UltimateCoachUITests/testOnboardingLoggingResumeAndHistory
+run_tests -destination "$se" -derivedDataPath "$qa/SE" -resultBundlePath "$qa/merge-gate-1.xcresult" \
+  -only-testing:UltimateCoachUITests/AppearanceUITests/testClassicLoggerAtLargestTextKeepsRestAndLoggingActionsReachable \
+  -only-testing:UltimateCoachUITests/AppearanceUITests/testNordicLoggerAtLargestTextKeepsRestAndLoggingActionsReachable
 
 xcrun xccov view --report --json "$qa/full-4.xcresult"
 ```

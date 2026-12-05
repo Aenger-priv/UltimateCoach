@@ -16,12 +16,20 @@ The configured reviewer independently inspected the shared persistence helpers, 
 
 Build and runtime findings and the final simulator evidence are recorded in [validation.md](validation.md). This review is a software and UX assessment, not evidence that the exact training program improves a particular physiological outcome.
 
-## Final independent verdict
+## Prior validation stop
 
-**Delivery/validation gate: FAIL.** There are no identified critical or high-severity source defects, but the final Nordic Club iPhone SE Accessibility XXXL case remains red at `AppearanceUITests.swift:158`. Its End rest control was mostly beneath the translucent navigation bar despite XCTest reporting it as hittable. The action succeeded in an earlier diagnostic run; the final post-save/undo sequence remains unverified. The [diagnostic frame](nordic-largest-text-end-rest-diagnostic.png) records the obstruction. Do not describe this case as passed or infer that the screenshot rules out an interaction problem.
+**Previous delivery/validation gate: FAIL, superseded below.** The Nordic Club iPhone SE Accessibility XXXL case stopped at the End rest action in the earlier `se-6` run. Its control was mostly beneath the translucent navigation bar despite XCTest reporting it as hittable. The [diagnostic frame](nordic-largest-text-end-rest-diagnostic.png) preserves the obstruction. This failed run was not treated as a pass.
 
 Executed coverage comprises 66 passing unit tests, 10 passing existing UI regression cases, and 8 of 9 passing focused UI cases: 84 of 85 distinct cases. Weighted executable-line coverage of the Engine files was 756/782 (96.68%). The tester and reviewer stopped after the supplied workflow's three runtime-remediation rounds; no failed assertions were removed or skipped to obtain a green result.
 
 The reviewer inspected the final actual-entry, partial/full summary, historical Progress, comparable-set evidence, raw plot, next-target and largest-text keyboard/rest screenshots. No further actionable issue was found. Manual spoken VoiceOver and physical-device checks remain unverified.
 
-The feature is suitable for a draft PR with this unresolved finding recorded. It must remain unmerged while the required validation gate is red.
+At that point the feature was kept in a draft PR and remained unmerged because the required validation gate was red.
+
+## Resumed merge gate — 2026-12-05
+
+The owner explicitly requested completion of the merge workflow, authorizing a further bounded remediation round. Only the UI test changed: it uses the existing geometry-aware scroll helper to reveal End rest, asserts the tap point is below the navigation bar and above Save, performs the real tap, checks the control disappears, then closes and reopens the logger to confirm rest stays ended. All earlier effort, keyboard, Save, Undo, and long-title checks remain. No app source or training behavior changed in this round.
+
+The fresh `merge-gate-1.xcresult` run built successfully and passed both largest-text cases on the dedicated iPhone SE: Classic in 42.394 seconds and Nordic Club in 63.039 seconds, zero failures. The [before-action capture](nordic-logger-largest-text-before-end-rest.png) shows the unobscured control; the [after-action capture](nordic-logger-largest-text-after-end-rest.png) shows it absent. The refreshed title capture is from the reopened logger in this passing run.
+
+**Final independent review: PASS.** The reviewer inspected the patch and fresh captures and found no outstanding actionable source or visual findings. Combined with the unchanged prior passing cases, all 85 distinct tests have passed: 66 unit and 19 UI. Engine coverage remains 96.68%. The local validation gate is satisfied; the PR can proceed through repository checks and merge. Manual spoken VoiceOver and physical-device checks remain unverified.

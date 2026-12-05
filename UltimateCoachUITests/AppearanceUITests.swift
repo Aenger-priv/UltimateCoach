@@ -153,9 +153,16 @@ final class AppearanceUITests: XCTestCase {
         XCTAssertEqual(save.label, "Save set 2")
 
         if enterWeightDuringRest {
-            makeHittable(end, in: app, scrollDown: false)
+            revealLoggerControl(end, at: 0.5, above: save, app: app)
+            let endFrame = end.frame
+            let tapY = endFrame.midY
+            XCTAssertGreaterThan(tapY, app.navigationBars["Set log"].frame.maxY)
+            XCTAssertLessThan(tapY, save.frame.minY)
+            XCTAssertTrue(end.isHittable)
+            capture("\(screenshotPrefix)-logger-largest-text-before-end-rest", app: app)
             end.tap()
             XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+            capture("\(screenshotPrefix)-logger-largest-text-after-end-rest", app: app)
             app.buttons["Done"].firstMatch.tap()
             openLogger(app)
             XCTAssertFalse(end.exists)
@@ -246,9 +253,9 @@ final class AppearanceUITests: XCTestCase {
     }
 
     @MainActor
-    private func makeHittable(_ element: XCUIElement, in app: XCUIApplication, scrollDown: Bool = true) {
+    private func makeHittable(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<8 where !element.isHittable {
-            if scrollDown { app.swipeUp() } else { app.swipeDown() }
+            app.swipeUp()
         }
         XCTAssertTrue(element.isHittable)
     }
