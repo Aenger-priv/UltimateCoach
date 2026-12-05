@@ -36,6 +36,14 @@ Use this guide for structure, commands, and contribution practices.
 - PRs include: purpose/summary, before/after screenshots for UI changes, test coverage/notes, and reproduction/validation steps.
 - Ensure builds/tests pass (`xcodebuild ... test`) before requesting review.
 
+## Solo Development Delivery
+
+- The owner has authorized agents to commit, push, open a pull request, and merge requested changes without routine confirmation.
+- Start from updated `origin/main` on a short-lived feature branch. Keep the configured builder, tester, and independent reviewer workflow.
+- Merge only after the relevant build and tests pass and review has no unresolved high or critical findings. Report real blockers rather than bypassing repository rules or treating failed checks as passed.
+- Create a concise PR with executed validation and evidence, check any remote checks, then squash-merge the tested head. Repository auto-merge configuration is optional; the agent can perform this sequence directly.
+- After merging, update the local `main` with a fast-forward and verify it matches `origin/main`. Never force-push `main` or overwrite uncommitted user work.
+
 ## Security & Configuration Tips
 - Do not commit secrets, signing assets, or DerivedData.
 - Configuration via `Info.plist`; document any new keys in the PR.

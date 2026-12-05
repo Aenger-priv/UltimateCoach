@@ -24,9 +24,11 @@ final class UltimateCoachUITests: XCTestCase {
     func testOnboardingLoggingResumeAndHistory() throws {
         let app = classicApp()
         app.launch()
-        XCTAssertTrue(app.buttons["Use Today"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !app.buttons["Use Today"].isHittable { app.swipeUp() }
-        app.buttons["Use Today"].tap()
+        let create = app.buttons["createCycle"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertEqual(create.label, "Start Hypertrophy cycle")
+        for _ in 0..<6 where !create.isHittable { app.swipeUp() }
+        create.tap()
         XCTAssertTrue(app.buttons["Open workout"].waitForExistence(timeout: 5))
         capture("Dark Today", app: app)
         app.buttons["Open workout"].tap()
@@ -36,8 +38,10 @@ final class UltimateCoachUITests: XCTestCase {
         XCTAssertTrue(app.textFields["Target weight in kilograms"].waitForExistence(timeout: 5))
         app.buttons["Save target weight"].tap()
         XCTAssertTrue(app.staticTexts["You set this target."].waitForExistence(timeout: 5))
-        if !app.buttons["Start workout"].isHittable { app.swipeDown() }
-        app.buttons["Start workout"].tap()
+        let start = app.buttons["Start workout"]
+        for _ in 0..<6 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable)
+        start.tap()
         let logger = app.buttons["Log next set"]
         XCTAssertTrue(logger.waitForExistence(timeout: 5))
         if !logger.isHittable { app.swipeUp() }
@@ -66,12 +70,18 @@ final class UltimateCoachUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["4 of 18 sets saved"].waitForExistence(timeout: 5))
         app.buttons["Finish workout"].tap()
         app.buttons["Finish and save"].tap()
-        XCTAssertTrue(app.staticTexts["Finished"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Finished early"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Progress"].tap()
         let benchTrend = app.buttons["exerciseTrend_Bench Press_barbell"]
         for _ in 0..<4 where !benchTrend.isHittable { app.swipeUp() }
         XCTAssertTrue(benchTrend.waitForExistence(timeout: 5))
         benchTrend.tap()
+        let rawTrends = app.buttons["rawTrendDisclosure"]
+        for _ in 0..<4 where !rawTrends.isHittable { app.swipeUp() }
+        XCTAssertTrue(rawTrends.isHittable)
+        XCTAssertEqual(rawTrends.value as? String, "Collapsed")
+        rawTrends.tap()
+        XCTAssertEqual(rawTrends.value as? String, "Expanded")
         let metric = app.buttons["exerciseTrendMetric"]
         XCTAssertTrue(metric.waitForExistence(timeout: 5))
         XCTAssertEqual(metric.value as? String, "Heaviest set")
@@ -82,7 +92,7 @@ final class UltimateCoachUITests: XCTestCase {
         XCTAssertEqual(metric.value as? String, "Estimated 1-rep max")
         app.navigationBars.buttons["Progress"].tap()
         let history = app.buttons["historyWorkout_1_1"]
-        for _ in 0..<4 where !history.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !history.isHittable { app.swipeDown() }
         XCTAssertTrue(app.staticTexts["Workout history"].waitForExistence(timeout: 5))
         history.tap()
         let viewSets = app.buttons["exerciseAction_0"]
@@ -99,22 +109,31 @@ final class UltimateCoachUITests: XCTestCase {
 
     @MainActor
     func testCycleDashboardShowsAttendancePerformanceAndRowingComparison() {
-        let app = classicApp(arguments: ["--cycle-progress"])
+        let app = classicApp(arguments: ["--cycle-progress", "--reset-progress-focus"])
         app.launch()
         app.tabBars.buttons["Progress"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 of 52 workouts finished"))
-            .firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "1 of 4 finished"))
-            .firstMatch.exists)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "8 → 9 reps at 50 kg"))
-            .firstMatch.exists)
+        let completion = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "2 of 52 workouts finished")).firstMatch
+        let visits = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "1 of 4 visits finished")).firstMatch
+        for _ in 0..<4 where !completion.exists { app.swipeUp() }
+        XCTAssertTrue(completion.exists)
+        for _ in 0..<3 where !visits.exists { app.swipeUp() }
+        XCTAssertTrue(visits.exists)
         capture("Cycle dashboard", app: app)
+        let compared = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "8 → 9 reps at 50 kg")).firstMatch
+        for _ in 0..<4 where !compared.isHittable { app.swipeUp() }
+        XCTAssertTrue(compared.exists)
+        capture("classic-progress-populated-comparison", app: app)
         let details = app.buttons["cycleDetails"]
-        for _ in 0..<5 where !details.isHittable { app.swipeUp() }
+        for _ in 0..<5 where !details.isHittable { app.swipeDown() }
         details.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "4 of 68"))
             .firstMatch.exists)
-        XCTAssertTrue(app.staticTexts["15-minute row"].exists)
+        let row = app.staticTexts["15-minute row"]
+        for _ in 0..<4 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.exists)
         for _ in 0..<5 where !app.staticTexts["Choose the next emphasis"].isHittable { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Choose the next emphasis"].isHittable)
     }
@@ -137,8 +156,8 @@ final class UltimateCoachUITests: XCTestCase {
     func testSetUpTimedRowWithoutConnectingAMonitor() {
         let app = classicApp()
         app.launch()
-        let today = app.buttons["Use Today"]
-        for _ in 0..<4 where !today.isHittable { app.swipeUp() }
+        let today = app.buttons["createCycle"]
+        for _ in 0..<6 where !today.isHittable { app.swipeUp() }
         today.tap()
         app.buttons["Open workout"].tap()
         let setup = app.buttons["Set up RowErg"]
@@ -219,7 +238,10 @@ final class UltimateCoachUITests: XCTestCase {
         create.tap()
         XCTAssertTrue(app.buttons["Open workout"].waitForExistence(timeout: 5))
         app.buttons["Open workout"].tap()
-        app.buttons["Start workout"].tap()
+        let start = app.buttons["Start workout"]
+        for _ in 0..<6 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable)
+        start.tap()
         let lift = app.buttons["exerciseAction_0"]
         for _ in 0..<3 where !lift.isHittable { app.swipeUp() }
         lift.tap()
