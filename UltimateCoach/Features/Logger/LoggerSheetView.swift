@@ -15,6 +15,7 @@ struct LoggerSheetView: View {
     let exercise: DayExercise
     @Binding var lastSaved: WorkoutLogging.SavedSet?
     let onNext: (() -> Void)?
+    let onConditioning: (() -> Void)?
     @State private var weightText = ""
     @State private var reps = 8
     @State private var rir = 2.0
@@ -27,6 +28,7 @@ struct LoggerSheetView: View {
     @FocusState private var weightFocused: Bool
 
     private var canLog: Bool { exercise.day.status == .inProgress && exercise.logs.count < exercise.sets }
+    private var usesAddedWeight: Bool { exercise.template.equipment.lowercased() == "bodyweight" }
     private var increment: Double { exercise.template.equipment == "barbell" ? barbellInc : dbInc }
     private var sortedLogs: [ExerciseLog] { exercise.logs.sorted { $0.setIdx < $1.setIdx } }
     private var canUndo: Bool {
@@ -71,53 +73,21 @@ struct LoggerSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             // Large text puts the timer in the scroll view so the set fields remain reachable.
             if typeSize.isAccessibilitySize { restTimer }
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(exercise.template.name)
                     .font(.title2.bold())
                     .foregroundStyle(style.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                if let previousSet {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 20) {
-                            target.fixedSize()
-                            lastWorkout(previousSet).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: 10) {
-                            target
-                            lastWorkout(previousSet)
-                        }
-                    }
-                } else {
-                    target
-                }
-                if canLog, !exercise.day.isDeload, (exercise.targetWeight ?? 0) > 0 {
-                    let work = WorkoutLogging.liftExposure(for: exercise)
-                    let cue = exercise.logs.isEmpty
-                        ? "Reach the top of the range on every set in two sessions at this load to earn an increase."
-                        : "\(work.topSets) of \(exercise.sets) sets qualify toward a load increase."
-                    Text(cue)
-                        .font(.footnote).foregroundStyle(style.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !exercise.logs.isEmpty {
-                        ProgressView(value: Double(work.topSets), total: Double(max(1, exercise.sets)))
-                            .tint(style.accent)
-                            .accessibilityHidden(true)
-                    }
-                }
-                if exercise.day.isDeload {
-                    Text("Aim for 4 or more reps in reserve.")
-                        .font(.footnote).foregroundStyle(style.muted)
-                } else {
-                    let reserve = exercise.day.program.track == nil && exercise.phase == "STR" ? 1 : 2
-                    Text("Aim for \(reserve) reps in reserve. Skipping the effort rating assumes \(reserve).")
-                        .font(.footnote).foregroundStyle(style.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("loggerExerciseTitle")
+                target
+                if canLog || editing != nil {
+                    Divider()
+                    entry.id("setEntry")
                 }
             }
             .coachCard()
 
-            if canLog || editing != nil { entry.id("setEntry") }
             if exercise.logs.count >= exercise.sets, editing == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("All \(exercise.sets) sets saved", systemImage: "checkmark.circle.fill")
@@ -133,6 +103,11 @@ struct LoggerSheetView: View {
                 }
                 .coachCard()
             }
+            if canLog {
+                coaching
+            } else if let previousSet {
+                lastWorkout(previousSet).coachCard()
+            }
             if !sortedLogs.isEmpty { savedSets.id("savedSets") }
         }
         .coachPage()
@@ -140,7 +115,8 @@ struct LoggerSheetView: View {
 
     @ViewBuilder
     private var restTimer: some View {
-        if exercise.day.status == .inProgress, !weightFocused, let deadline = exercise.day.restUntil {
+        if exercise.day.status == .inProgress, !weightFocused || typeSize.isAccessibilitySize,
+           let deadline = exercise.day.restUntil {
             RestTimer(deadline: deadline, suggestion: adaptiveRest && exercise.day.hasRestSuggestion,
                       onExtend: extendTimer, onEnd: clearTimer)
         }
@@ -148,7 +124,7 @@ struct LoggerSheetView: View {
 
     @ViewBuilder
     private var saveBar: some View {
-        if canLog || editing != nil || onNext != nil || canUndo {
+        if canLog || editing != nil || onNext != nil || onConditioning != nil || canUndo {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
@@ -161,12 +137,26 @@ struct LoggerSheetView: View {
                     .accessibilityLabel("Undo last set")
                 }
                 if canLog || editing != nil {
-                    Button(editing == nil ? "Save set \(exercise.logs.count + 1)" : "Save changes",
-                           systemImage: "checkmark", action: saveSet)
+                    let title = editing == nil ? "Save set \(exercise.logs.count + 1)" : "Save changes"
+                    Button(action: saveSet) {
+                        VStack(spacing: 3) {
+                            if typeSize.isAccessibilitySize {
+                                Text(title)
+                            } else {
+                                Label(title, systemImage: "checkmark")
+                            }
+                            Text(saveReadback).font(.caption.weight(.medium))
+                        }
+                    }
                         .buttonStyle(CoachActionStyle())
+                        .accessibilityLabel(Text(title))
+                        .accessibilityValue(Text(saveReadback))
                         .accessibilityIdentifier("saveSet")
                 } else if let onNext {
                     Button("Next exercise", systemImage: "arrow.right", action: onNext)
+                        .buttonStyle(CoachActionStyle())
+                } else if let onConditioning {
+                    Button("Log conditioning", systemImage: "plus", action: onConditioning)
                         .buttonStyle(CoachActionStyle())
                 }
             }
@@ -181,19 +171,62 @@ struct LoggerSheetView: View {
     }
 
     private var target: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(style.accent)
-            Text("\(exercise.sets) sets of \(exercise.targetRepsMin)–\(exercise.targetRepsMax) reps")
-            Text(exercise.targetWeight.map { WeightUnit.formatted($0, useKilograms: unitsKg) } ?? "Bodyweight")
-                .foregroundStyle(style.muted)
-                .font(.subheadline)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                targetLabels
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 4) {
+                targetLabels
+            }
         }
+        .font(.subheadline)
         .foregroundStyle(style.text)
+    }
+
+    @ViewBuilder
+    private var targetLabels: some View {
+        Text("Target").fontWeight(.semibold).foregroundStyle(style.accent)
+        Text("\(exercise.sets) sets of \(exercise.targetRepsMin)–\(exercise.targetRepsMax) reps")
+        Text(exercise.targetWeight.map { WeightUnit.formatted($0, useKilograms: unitsKg) } ?? "Bodyweight")
+            .foregroundStyle(style.muted)
+    }
+
+    private var coaching: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let previousSet { lastWorkout(previousSet) }
+            DisclosureGroup("Progression details") {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !exercise.day.isDeload, (exercise.targetWeight ?? 0) > 0 {
+                        let work = WorkoutLogging.liftExposure(for: exercise)
+                        Text(exercise.logs.isEmpty
+                             ? "Reach the top of the range on every set in two sessions at this load to earn an increase."
+                             : "\(work.topSets) of \(exercise.sets) sets qualify toward a load increase.")
+                        if !exercise.logs.isEmpty {
+                            ProgressView(value: Double(work.topSets), total: Double(max(1, exercise.sets)))
+                                .tint(style.accent)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if exercise.day.isDeload {
+                        Text("Aim for 4 or more reps in reserve.")
+                    } else {
+                        let reserve = exercise.day.program.track == nil && exercise.phase == "STR" ? 1 : 2
+                        Text("Aim for \(reserve) reps in reserve. Skipping the effort rating assumes \(reserve) for progression.")
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .font(.subheadline)
+                .foregroundStyle(style.muted)
+                .padding(.top, 8)
+            }
+        }
+        .coachCard()
     }
 
     private func lastWorkout(_ log: ExerciseLog) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Last workout").font(.subheadline.weight(.semibold))
+            Text("Last set from a previous workout").font(.subheadline.weight(.semibold))
             Text(setSummary(log))
             Text(log.timestamp.formatted(date: .abbreviated, time: .omitted)).font(.subheadline)
         }
@@ -201,37 +234,35 @@ struct LoggerSheetView: View {
     }
 
     private func setSummary(_ log: ExerciseLog) -> String {
-        let reps = "\(log.reps) reps"
-        guard let weight = log.actualWeight, weight > 0 else { return reps }
-        return "\(WeightUnit.formatted(weight, useKilograms: unitsKg)) × \(reps)"
+        WorkoutSetReadback.format(displayWeight: log.actualWeight.map { WeightUnit.display($0, useKilograms: unitsKg) },
+                                  reps: log.reps, useKilograms: unitsKg,
+                                  bodyweight: usesAddedWeight, locale: locale)
     }
 
     private var entry: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(editing.map { "Editing set \($0.setIdx)" } ?? "Set \(exercise.logs.count + 1) of \(exercise.sets)")
                 .font(.headline).foregroundStyle(style.text).accessibilityAddTraits(.isHeader)
-            Text(exercise.targetWeight == nil ? "Added weight" : "Weight")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(style.text)
-            HStack {
-                TextField("Weight", text: $weightText)
-                    .keyboardType(.decimalPad)
-                    .focused($weightFocused)
-                    .accessibilityLabel(unitsKg ? "Weight in kilograms" : "Weight in pounds")
-                    .accessibilityIdentifier("weightInput")
-                    .padding(.vertical, 10)
-                    .frame(minHeight: 48)
+            let weightLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout(spacing: 12))
+            weightLayout {
+                Text(usesAddedWeight ? "Added weight" : "Weight")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(style.text)
-                Text(unitsKg ? "kg" : "lb").foregroundStyle(style.muted)
-                    .accessibilityHidden(true)
+                HStack {
+                    TextField("Weight", text: $weightText)
+                        .keyboardType(.decimalPad)
+                        .focused($weightFocused)
+                        .accessibilityLabel(unitsKg ? "Weight in kilograms" : "Weight in pounds")
+                        .accessibilityIdentifier("weightInput")
+                        .frame(minHeight: 48)
+                        .foregroundStyle(style.text)
+                    Text(unitsKg ? "kg" : "lb").foregroundStyle(style.muted)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
             }
-            .padding(.horizontal, 12)
-            .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
-            Stepper {
-                Text("Adjust by \(WeightUnit.formatted(increment, useKilograms: unitsKg))")
-                    .fixedSize(horizontal: false, vertical: true)
-            } onIncrement: { adjustWeight(by: increment) }
-              onDecrement: { adjustWeight(by: -increment) }
-            Divider()
             Stepper(value: $reps, in: 1...100) {
                 Text("Reps: \(reps)")
                     .foregroundStyle(style.text)
@@ -239,6 +270,12 @@ struct LoggerSheetView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(minHeight: 44)
+            .accessibilityIdentifier("repsInput")
+            Stepper {
+                Text("Adjust by \(WeightUnit.formatted(increment, useKilograms: unitsKg))")
+                    .fixedSize(horizontal: false, vertical: true)
+            } onIncrement: { adjustWeight(by: increment) }
+              onDecrement: { adjustWeight(by: -increment) }
             if enableRIR || editing?.rir != nil {
                 Toggle("Record reps in reserve", isOn: $recordEffort)
                     .fixedSize(horizontal: false, vertical: true)
@@ -260,7 +297,6 @@ struct LoggerSheetView: View {
                     .buttonStyle(CoachActionStyle(primary: false))
             }
         }
-        .coachCard()
     }
 
     private var savedSets: some View {
@@ -271,6 +307,9 @@ struct LoggerSheetView: View {
                     Text("Set \(log.setIdx)").font(.subheadline.weight(.semibold))
                     Text(setSummary(log))
                         .foregroundStyle(style.muted)
+                    if let reserve = log.rir {
+                        Text("\(reserve.formatted()) reps in reserve").foregroundStyle(style.muted)
+                    }
                     if exercise.day.status != .skipped {
                         Button("Edit set \(log.setIdx)") {
                             editing = log
@@ -288,6 +327,12 @@ struct LoggerSheetView: View {
 
     private var enteredWeight: Double? {
         try? FloatingPointFormatStyle<Double>.number.locale(locale).parseStrategy.parse(weightText.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private var saveReadback: String {
+        guard let enteredWeight else { return "Enter a weight · \(reps) reps" }
+        return WorkoutSetReadback.format(displayWeight: enteredWeight, reps: reps, useKilograms: unitsKg,
+                                         bodyweight: usesAddedWeight, locale: locale)
     }
 
     private func fill(from log: ExerciseLog?, includeEffort: Bool = false) {

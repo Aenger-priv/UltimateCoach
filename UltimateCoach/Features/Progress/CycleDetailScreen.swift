@@ -2,18 +2,18 @@ import SwiftUI
 
 struct CycleDetailScreen: View {
     @Environment(\.coachStyle) private var style
-    @AppStorage("units_kg") private var unitsKg = true
+    @AppStorage(CycleDashboardMetrics.focusStorageKey) private var focusStorageValue = ""
     let program: Program
     let now: Date
 
     var body: some View {
-        let metrics = CycleDashboardMetrics(program: program, now: now)
+        let metrics = CycleDashboardMetrics(program: program, now: now, focusStorageValue: focusStorageValue)
         List {
             Section {
                 if metrics.workouts.scheduledBeforeToday == 0 {
                     Text("Your first scheduled workout enters this summary the following day.")
                 } else {
-                    measurement("Workouts finished",
+                    measurement("Visits finished",
                                 value: "\(metrics.workouts.finishedScheduledBeforeToday) of \(metrics.workouts.scheduledBeforeToday)")
                     if metrics.plannedSetsScheduledBeforeToday > 0 {
                         measurement("Prescribed sets logged",
@@ -21,28 +21,17 @@ struct CycleDetailScreen: View {
                     }
                 }
             } header: {
-                Text("Adherence through yesterday")
+                Text("Current schedule through yesterday")
             } footer: {
-                Text("Uses your current schedule, including skipped workouts and deloads. Finishing a partial workout counts as a visit. Saved sets show how much lifting you completed.")
+                Text("Uses your current schedule, including skipped workouts and deloads. Moving a workout can change these totals. Late and partial workouts count as finished visits. The set count shows how much prescribed lifting you logged.")
             }
 
             Section("Lift comparison") {
-                if let performance = metrics.performance {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(performance.name).font(.headline)
-                        Text(performance.comparison(useKilograms: unitsKg))
-                            .font(.body.weight(.medium)).monospacedDigit()
-                        Text(performance.previousDate.formatted(date: .abbreviated, time: .omitted)
-                             + " → " + performance.latestDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.subheadline).foregroundStyle(style.muted)
-                    }
-                    .padding(.vertical, 3)
-                    Text(performance.metric == .estimatedMax
-                         ? "These are estimates from your best weighted sets of 1–10 reps. Differences in effort can move the estimate."
-                         : "These sets share a weight or a rep count. Similar technique and effort make the comparison more meaningful.")
-                        .font(.subheadline).foregroundStyle(style.muted)
+                if let comparison = metrics.performance {
+                    LiftComparisonView(comparison: comparison).padding(.vertical, 3)
                 } else {
-                    Text("A comparison appears once you finish two comparable sessions for a lift in the same workout slot this cycle. Deloads are excluded.")
+                    if let focus = metrics.selectedFocus { Text(focus.name).font(.headline) }
+                    Text("Finish two sessions in the same slot and prescription this cycle with a matching load or rep count. Deloads are excluded.")
                         .foregroundStyle(style.muted)
                 }
             }
@@ -72,9 +61,9 @@ struct CycleDetailScreen: View {
                 guidance("Choose the next emphasis",
                          "Maintaining a lift is a valid goal. For a different challenge after the deload, Strength emphasizes heavier lifts and Hypertrophy gives you more weekly sets.")
             } header: {
-                Text("When a lift levels off")
+                Text("General training guidance")
             } footer: {
-                Text("Workout logs show what you have achieved. They cannot estimate how much lifetime strength or muscle growth you have left.")
+                Text("Use these ideas when they fit your goals. A workout log tracks performance and attendance. It does not measure muscle growth or explain why performance changed.")
             }
         }
         .scrollContentBackground(.hidden)

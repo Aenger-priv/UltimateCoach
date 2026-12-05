@@ -48,23 +48,32 @@ final class CycleDashboardMetricsTests: XCTestCase {
 
     func testStrengthComparisonUsesLastTwoSessionsOfSameSlotAndExcludesDeload() throws {
         let fixture = try Fixture(track: .strength)
-        fixture.exercise(fixture.day(week: 1, offset: -20, finished: true), logs: [(60, 1)])
-        fixture.exercise(fixture.day(week: 2, offset: -13, finished: true), logs: [(65, 1), (200, 15)])
-        fixture.exercise(fixture.day(week: 3, offset: -6, finished: true), logs: [(60, 5), (500, 11)])
+        fixture.exercise(fixture.day(week: 1, offset: -20, finished: true), logs: [(60, 3)])
+        let previous = fixture.day(week: 2, offset: -13, finished: true)
+        fixture.exercise(previous, logs: [(65, 1), (60, 4)])
+        let latest = fixture.day(week: 3, offset: -6, finished: true)
+        fixture.exercise(latest, logs: [(60, 5), (500, 11)], rir: 2)
         fixture.exercise(fixture.day(week: 3, slot: 4, offset: -5, finished: true), logs: [(80, 5)])
         fixture.exercise(fixture.day(week: 13, offset: -3, finished: true), logs: [(40, 3)])
         fixture.exercise(fixture.day(week: 4, offset: -2), logs: [(90, 1)])
         let performance = try XCTUnwrap(fixture.metrics.performance)
         XCTAssertEqual(performance.name, "Bench Press")
-        XCTAssertEqual(performance.metric, .estimatedMax)
-        XCTAssertEqual(performance.previousValue, 65)
-        XCTAssertEqual(performance.latestValue, 70, accuracy: 0.0001)
+        XCTAssertEqual(performance.metric, .repsAtSameLoad)
+        XCTAssertEqual(performance.previousSet.weight, 60)
+        XCTAssertEqual(performance.previousSet.reps, 4)
+        XCTAssertNil(performance.previousSet.rir)
+        XCTAssertEqual(performance.previousSet.date, previous.finishedAt)
+        XCTAssertEqual(performance.latestSet.weight, 60)
+        XCTAssertEqual(performance.latestSet.reps, 5)
+        XCTAssertEqual(performance.latestSet.rir, 2)
+        XCTAssertEqual(performance.latestSet.date, latest.finishedAt)
     }
 
     func testHypertrophyShowsSameRepResultAndNeverComparesUnmatchedLoads() throws {
         let fixture = try Fixture(track: .hypertrophy)
         fixture.exercise(fixture.day(week: 1, offset: -15, finished: true), logs: [(20, 12), (25, 8), (30, 5)])
-        fixture.exercise(fixture.day(week: 2, offset: -8, finished: true), logs: [(20, 14), (25, 8), (25, 7)])
+        let comparable = fixture.day(week: 2, offset: -8, finished: true)
+        fixture.exercise(comparable, logs: [(20, 14), (25, 8), (25, 7)])
         let performance = try XCTUnwrap(fixture.metrics.performance)
         XCTAssertEqual(performance.metric, .repsAtSameLoad)
         XCTAssertEqual(performance.sharedWeight, 25)
@@ -72,7 +81,64 @@ final class CycleDashboardMetricsTests: XCTestCase {
         XCTAssertEqual(performance.latestValue, 8)
 
         fixture.exercise(fixture.day(week: 3, offset: -1, finished: true), logs: [(27.5, 10)])
-        XCTAssertNil(fixture.metrics.performance)
+        XCTAssertEqual(fixture.metrics.performance?.latestSet.date, comparable.finishedAt)
+        XCTAssertEqual(fixture.metrics.performance?.latestSet.weight, 25)
+    }
+
+    func testDifferentPrescriptionCannotReplaceComparablePartialEvidence() throws {
+        let fixture = try Fixture(track: .strength)
+        let previous = fixture.day(week: 1, offset: -15, finished: true)
+        let partial = fixture.day(week: 2, offset: -8, finished: true)
+        let changedPrescription = fixture.day(week: 3, offset: -1, finished: true)
+        fixture.exercise(previous, logs: [(50, 5), (50, 6)], rir: 3)
+        fixture.exercise(partial, logs: [(50, 7)])
+        fixture.exercise(changedPrescription, logs: [(50, 9), (50, 10)], maxReps: 12)
+
+        let performance = try XCTUnwrap(fixture.metrics.performance)
+        XCTAssertEqual(performance.previousSet.reps, 6)
+        XCTAssertFalse(performance.previousWorkoutWasPartial)
+        XCTAssertEqual(performance.latestSet.reps, 7)
+        XCTAssertEqual(performance.latestSet.date, partial.finishedAt)
+        XCTAssertTrue(performance.latestWorkoutWasPartial)
+        XCTAssertNil(performance.latestSet.rir)
+    }
+
+    func testSelectedFocusUsesActualSetsFromItsLiftAndEquipment() throws {
+        let fixture = try Fixture(track: .strength)
+        let day1 = fixture.day(week: 1, offset: -8, finished: true)
+        let day2 = fixture.day(week: 2, offset: -1, finished: true)
+        fixture.exercise(day1, logs: [(60, 4)])
+        fixture.exercise(day2, logs: [(60, 5)])
+        fixture.exercise(day1, name: "Row", equipment: "dumbbell", logs: [(20, 8)])
+        fixture.exercise(day2, name: "Row", equipment: "dumbbell", logs: [(22, 8)])
+        fixture.exercise(day2, name: "Row", equipment: "machine", logs: [(30, 8)])
+        let focus = CycleDashboardMetrics.LiftFocus(name: "Row", equipment: "dumbbell")
+        let metrics = CycleDashboardMetrics(program: fixture.program, now: fixture.now, focus: focus)
+        XCTAssertTrue(metrics.focusLifts.contains(focus))
+        let performance = try XCTUnwrap(metrics.performance)
+        XCTAssertEqual(performance.name, "Row")
+        XCTAssertEqual(performance.equipment, "dumbbell")
+        XCTAssertEqual(performance.metric, .loadAtSameReps)
+        XCTAssertEqual(performance.previousSet.weight, 20)
+        XCTAssertEqual(performance.latestSet.weight, 22)
+        XCTAssertEqual(performance.latestSet.reps, 8)
+    }
+
+    func testComparisonDoesNotBorrowMatchingSetsAcrossCycles() throws {
+        let old = try Fixture(track: .strength)
+        let current = try Fixture(track: .strength)
+        let previousCycle = old.day(week: 1, offset: -15, finished: true)
+        let sameLiftThisCycle = current.day(week: 1, offset: -8, finished: true)
+        old.exercise(previousCycle, logs: [(50, 4)])
+        current.exercise(sameLiftThisCycle, logs: [(50, 5)])
+        let mixedHistory = previousCycle.exercises + sameLiftThisCycle.exercises
+        XCTAssertNil(CycleDashboardMetrics.latestComparison(in: mixedHistory))
+
+        let next = current.day(week: 2, offset: -1, finished: true)
+        current.exercise(next, logs: [(50, 6)])
+        let result = try XCTUnwrap(CycleDashboardMetrics.latestComparison(in: mixedHistory + next.exercises))
+        XCTAssertEqual(result.previousSet.date, sameLiftThisCycle.finishedAt)
+        XCTAssertEqual(result.latestSet.date, next.finishedAt)
     }
 
     func testHypertrophyComparesLoadAtSharedRepsWhenTheWeightChanges() throws {
@@ -132,17 +198,17 @@ final class CycleDashboardMetricsTests: XCTestCase {
         }
 
         func exercise(_ day: DayPlan, name: String = "Bench Press", equipment: String = "barbell",
-                      logs: [(Double?, Int)] = []) {
+                      logs: [(Double?, Int)] = [], rir: Double? = nil, maxReps: Int = 10) {
             let template = ExerciseTemplate(name: name, muscleGroup: "upper", equipment: equipment,
-                                            defaultSets: 2, repMin: 5, repMax: 10, restSec: 120)
+                                            defaultSets: 2, repMin: 5, repMax: maxReps, restSec: 120)
             let exercise = DayExercise(day: day, template: template, targetWeight: nil,
-                                       targetRepsMin: 5, targetRepsMax: 10, sets: 2, orderIdx: 0,
+                                       targetRepsMin: 5, targetRepsMax: maxReps, sets: 2, orderIdx: 0,
                                        phase: program.track?.phase ?? "HYP")
             store.mainContext.insert(exercise)
             if !day.exercises.contains(where: { $0 === exercise }) { day.exercises.append(exercise) }
             for (index, value) in logs.enumerated() {
                 let log = ExerciseLog(dayExercise: exercise, setIdx: index + 1, actualWeight: value.0,
-                                      reps: value.1, rir: nil, timestamp: day.finishedAt ?? now)
+                                      reps: value.1, rir: rir, timestamp: day.finishedAt ?? now)
                 store.mainContext.insert(log)
                 if !exercise.logs.contains(where: { $0 === log }) { exercise.logs.append(log) }
             }

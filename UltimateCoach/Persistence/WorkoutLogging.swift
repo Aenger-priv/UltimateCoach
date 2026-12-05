@@ -129,6 +129,22 @@ enum WorkoutLogging {
         }
     }
 
+    /// Read the next pending prescription without changing it or inferring a new recommendation.
+    static func nextPlannedExposure(after exercise: DayExercise) -> DayExercise? {
+        guard !exercise.day.program.isArchived else { return nil }
+        let reference = max(exercise.day.date ?? .distantPast, exercise.day.activityDate ?? .distantPast)
+        let earliest = Calendar.current.startOfDay(for: reference)
+        return futureExposures(after: exercise)
+            .filter {
+                $0.day.status == .planned && !$0.day.hasResults &&
+                    $0.day.date.map { $0 >= earliest } == true
+            }
+            .min {
+                ($0.day.date ?? .distantFuture, $0.day.weekIdx) <
+                    ($1.day.date ?? .distantFuture, $1.day.weekIdx)
+            }
+    }
+
     @discardableResult
     static func editSet(_ log: ExerciseLog, kilograms: Double, reps: Int, rir: Double?,
                         barbellIncrement: Double, dumbbellIncrement: Double, context: ModelContext) throws -> Target? {

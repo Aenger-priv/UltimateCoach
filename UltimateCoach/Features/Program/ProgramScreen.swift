@@ -46,6 +46,18 @@ struct ProgramScreen: View {
                                 .padding(.vertical, 6)
                         }
                     }
+                    let missed = MissedWorkoutsScreen.pending(program.days, asOf: now)
+                    if !missed.isEmpty {
+                        Section("Schedule follow-up") {
+                            NavigationLink { MissedWorkoutsScreen(days: missed) } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Review missed workouts").font(.headline)
+                                    Text(missed.count == 1 ? "1 missed workout" : "\(missed.count) missed workouts")
+                                        .font(.subheadline).foregroundStyle(style.muted)
+                                }
+                            }
+                        }
+                    }
                     Section("Workouts") {
                         ForEach(program.days.filter { $0.weekIdx == (selectedWeek ?? currentWeek(program)) }
                             .sorted { ($0.date ?? .distantFuture, $0.dayIdx) < ($1.date ?? .distantFuture, $1.dayIdx) }) { day in
@@ -55,7 +67,7 @@ struct ProgramScreen: View {
                                         .font(.headline)
                                         .fixedSize(horizontal: false, vertical: true)
                                     if let date = day.date { Text(date.formatted(date: .complete, time: .omitted)) }
-                                    Text(day.status.rawValue)
+                                    Text(workoutStatus(day, isMissed: missed.contains { $0.id == day.id }))
                                         .font(.subheadline)
                                         .foregroundStyle(day.status == .inProgress ? style.accent : style.muted)
                                 }
@@ -107,6 +119,12 @@ struct ProgramScreen: View {
         } catch {
             endError = error.localizedDescription
         }
+    }
+
+    private func workoutStatus(_ day: DayPlan, isMissed: Bool) -> String {
+        if isMissed { return "Missed" }
+        if day.status == .finished { return day.hasRemainingWork ? "Finished early" : "Complete" }
+        return day.status.rawValue
     }
 
     private func currentWeek(_ program: Program) -> Int {

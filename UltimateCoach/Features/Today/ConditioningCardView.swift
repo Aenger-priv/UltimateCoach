@@ -4,6 +4,7 @@ struct ConditioningCardView: View {
     @Environment(\.coachStyle) private var style
     let conditioning: Conditioning
     let onLog: () -> Void
+    var showsLogAction = true
     @State private var showRowErg = false
 
     var body: some View {
@@ -20,7 +21,7 @@ struct ConditioningCardView: View {
                 Button("Set up RowErg", systemImage: "figure.rower") { showRowErg = true }
                     .buttonStyle(CoachActionStyle(primary: false))
             }
-            if conditioning.day.status == .inProgress {
+            if showsLogAction, WorkoutSession.canRecordConditioning(conditioning) {
                 Button(conditioning.loggedMinutes == nil ? "Log conditioning" : "Edit conditioning",
                        systemImage: "pencil", action: onLog)
                     .buttonStyle(CoachActionStyle(primary: false))

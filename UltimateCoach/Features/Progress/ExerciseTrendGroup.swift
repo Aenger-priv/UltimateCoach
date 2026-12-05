@@ -28,6 +28,10 @@ struct ExerciseTrendGroup: Identifiable {
     let id: Key
     let sessions: [Session]
 
+    var latestComparison: CycleDashboardMetrics.Performance? {
+        CycleDashboardMetrics.latestComparison(in: sessions.flatMap(\.exercises))
+    }
+
     var metrics: [ExerciseTrendMetric] {
         id.equipment.lowercased() == "bodyweight" ? [.bodyweightReps, .addedWeight] : [.heaviestSet, .estimatedMax]
     }

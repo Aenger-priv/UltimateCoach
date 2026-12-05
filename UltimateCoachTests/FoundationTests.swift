@@ -16,6 +16,20 @@ final class FoundationTests: XCTestCase {
         XCTAssertEqual(WeightUnit.kilograms(displayed, useKilograms: false), 60, accuracy: 0.00001)
     }
 
+    func testSetReadbackKeepsDisplayedUnitsAndDistinguishesBodyweightFromMissingWeight() {
+        let english = Locale(identifier: "en_US")
+        let norwegian = Locale(identifier: "nb_NO")
+        let pounds = WeightUnit.display(50, useKilograms: false)
+        XCTAssertEqual(WorkoutSetReadback.format(displayWeight: pounds, reps: 4, useKilograms: false,
+                                                 bodyweight: false, locale: english), "110.231 lb × 4 reps")
+        XCTAssertEqual(WorkoutSetReadback.format(displayWeight: 52.5, reps: 1, useKilograms: true,
+                                                 bodyweight: false, locale: norwegian), "52,5 kg × 1 rep")
+        XCTAssertEqual(WorkoutSetReadback.format(displayWeight: 0, reps: 6, useKilograms: true,
+                                                 bodyweight: true, locale: english), "Bodyweight · 6 reps")
+        XCTAssertEqual(WorkoutSetReadback.format(displayWeight: nil, reps: 6, useKilograms: true,
+                                                 bodyweight: false, locale: english), "6 reps · no weight recorded")
+    }
+
     func testIncompleteOrLighterWorkDoesNotIncreaseTarget() {
         let target = Target(weight: 60, repMin: 8, repMax: 12, sets: 3, phase: "HYP")
         let rule = Rule(equipment: "barbell", barbellInc: 2.5, dbInc: 2, deloadPct: 0.1, missLimit: 3)
@@ -268,6 +282,123 @@ final class FoundationTests: XCTestCase {
         XCTAssertEqual(first.status, .finished)
         try WorkoutSession.skip(second, context: context)
         XCTAssertEqual(second.status, .skipped)
+    }
+
+    func testEarlyStartAndFinishPreserveTheScheduleAndTrainingPrescription() throws {
+        let store = try container()
+        let context = store.mainContext
+        let started = Date(timeIntervalSince1970: 1_800_000_000)
+        let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: started))
+        let program = try SeedData.startCycle(.strength, starts: tomorrow, context: context)
+        let day = try XCTUnwrap(program.days.first { $0.weekIdx == 1 && $0.dayIdx == 1 })
+        let lift = try XCTUnwrap(day.exercises.first { $0.orderIdx == 0 })
+        let conditioning = try XCTUnwrap(day.conditioning)
+        let scheduled = try XCTUnwrap(day.date)
+        XCTAssertGreaterThan(scheduled, started)
+        XCTAssertEqual(lift.targetWeight, 50)
+        XCTAssertEqual(lift.targetRepsMin, 3)
+        XCTAssertEqual(lift.targetRepsMax, 5)
+        XCTAssertEqual(lift.sets, 3)
+
+        try WorkoutSession.start(day, context: context, now: started)
+        let recorded = started.addingTimeInterval(900)
+        try WorkoutSession.recordConditioning(conditioning, minutes: 15, meters: 3000, context: context, now: recorded)
+        let finished = started.addingTimeInterval(960)
+        try WorkoutSession.finish(day, context: context, now: finished)
+
+        XCTAssertEqual(day.date, scheduled)
+        XCTAssertEqual(day.startedAt, started)
+        XCTAssertEqual(day.finishedAt, finished)
+        XCTAssertEqual(day.activityDate, finished)
+        XCTAssertEqual(conditioning.loggedAt, recorded)
+        XCTAssertEqual(lift.targetWeight, 50)
+        XCTAssertEqual(lift.targetRepsMin, 3)
+        XCTAssertEqual(lift.targetRepsMax, 5)
+        XCTAssertEqual(lift.sets, 3)
+    }
+
+    func testFirstWeekPreviewMatchesTheSelectedTrackWithoutCreatingACycle() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for track in [TrainingTrack.strength, .hypertrophy] {
+            let store = try container()
+            let context = store.mainContext
+            let preview = try SeedData.firstWeekSchedule(for: track, starting: start)
+            XCTAssertEqual(try context.fetchCount(FetchDescriptor<Program>()), 0)
+            XCTAssertFalse(preview.isEmpty)
+
+            let created = try SeedData.startCycle(track, starts: start, context: context)
+            let firstWeek = created.days.filter { $0.weekIdx == 1 }.sorted { $0.dayIdx < $1.dayIdx }
+            XCTAssertEqual(preview.map(\.dayIdx), firstWeek.map(\.dayIdx))
+            XCTAssertEqual(preview.map(\.date), firstWeek.compactMap(\.date))
+            XCTAssertEqual(preview.map(\.exerciseCount), firstWeek.map { $0.exercises.count })
+        }
+    }
+
+    func testLateConditioningKeepsTheWorkoutFinishAndOriginalLogDates() throws {
+        let store = try container()
+        let context = store.mainContext
+        let started = Date(timeIntervalSince1970: 1_800_000_000)
+        let program = try SeedData.startCycle(.strength, starts: started, context: context)
+        let day = try XCTUnwrap(program.days.first { $0.weekIdx == 1 && $0.dayIdx == 1 })
+        let lift = try XCTUnwrap(day.exercises.first { $0.orderIdx == 0 })
+        let conditioning = try XCTUnwrap(day.conditioning)
+        let scheduled = day.date
+        XCTAssertFalse(WorkoutSession.canRecordConditioning(conditioning))
+        XCTAssertThrowsError(try WorkoutSession.recordConditioning(conditioning, minutes: 15, meters: nil,
+                                                                    context: context, now: started))
+        XCTAssertNil(conditioning.loggedAt)
+
+        try WorkoutSession.start(day, context: context, now: started)
+        _ = try WorkoutLogging.logSet(exercise: lift, kilograms: 50, reps: 3, rir: nil,
+                                      barbellIncrement: 2.5, dumbbellIncrement: 2, context: context)
+        let finished = started.addingTimeInterval(1000)
+        try WorkoutSession.finish(day, context: context, now: finished)
+        let correction = finished.addingTimeInterval(86_400)
+        XCTAssertTrue(WorkoutSession.canRecordConditioning(conditioning))
+        try WorkoutSession.recordConditioning(conditioning, minutes: 16, meters: 3100, context: context, now: correction)
+        XCTAssertEqual(conditioning.loggedAt, finished)
+        XCTAssertEqual(day.date, scheduled)
+        XCTAssertEqual(day.activityDate, finished)
+        XCTAssertNil(day.restUntil)
+
+        program.archivedAt = correction
+        try context.save()
+        XCTAssertTrue(WorkoutSession.canRecordConditioning(conditioning))
+        try WorkoutSession.recordConditioning(conditioning, minutes: 17, meters: nil,
+                                              context: context, now: correction.addingTimeInterval(86_400))
+        XCTAssertEqual(conditioning.loggedAt, finished)
+        XCTAssertEqual(conditioning.loggedMinutes, 17)
+        XCTAssertNil(conditioning.loggedMeters)
+        XCTAssertEqual(day.finishedAt, finished)
+        XCTAssertEqual(day.loggedSets, 1)
+        XCTAssertEqual(lift.logs.first?.actualWeight, 50)
+    }
+
+    func testNextPlannedExposureReportsManualSameSlotTargetWithoutRewritingIt() throws {
+        let store = try container()
+        let context = store.mainContext
+        let program = try SeedData.startCycle(.strength, starts: .now, context: context)
+        let day = try XCTUnwrap(program.days.first { $0.weekIdx == 1 && $0.dayIdx == 1 })
+        let original = try XCTUnwrap(day.exercises.first { $0.orderIdx == 0 })
+        let skipped = try XCTUnwrap(program.days.first { $0.weekIdx == 2 && $0.dayIdx == 1 })
+        let planned = try XCTUnwrap(program.days.first { $0.weekIdx == 3 && $0.dayIdx == 1 })
+        let expected = try XCTUnwrap(planned.exercises.first { $0.orderIdx == 0 })
+        try WorkoutSession.start(day, context: context)
+        _ = try WorkoutLogging.logSet(exercise: original, kilograms: 50, reps: 3, rir: 2,
+                                      barbellIncrement: 2.5, dumbbellIncrement: 2, context: context)
+        try WorkoutSession.finish(day, context: context)
+        try WorkoutSession.skip(skipped, context: context)
+        try WorkoutSession.setPlannedLoad(expected, kilograms: 57.5, context: context)
+        let scheduled = expected.day.date
+        let note = expected.targetNote
+        let backup = try ExportImport.exportJSON(context: context)
+
+        XCTAssertTrue(WorkoutLogging.nextPlannedExposure(after: original) === expected)
+        XCTAssertEqual(expected.targetWeight, 57.5)
+        XCTAssertEqual(expected.day.date, scheduled)
+        XCTAssertEqual(expected.targetNote, note)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: ExportImport.exportJSON(context: context)) as? NSDictionary,
+                       try JSONSerialization.jsonObject(with: backup) as? NSDictionary)
     }
 
     func testManualTargetSurvivesProgressionAndBackup() async throws {

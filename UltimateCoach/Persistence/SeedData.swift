@@ -35,6 +35,25 @@ enum SeedData {
         let durationMin: Int?
     }
 
+    struct SchedulePreview: Identifiable {
+        let dayIdx: Int
+        let date: Date
+        let exerciseCount: Int
+
+        var id: Int { dayIdx }
+    }
+
+    static func firstWeekSchedule(for track: TrainingTrack, starting start: Date,
+                                  calendar: Calendar = .current) throws -> [SchedulePreview] {
+        let config = try load(track == .hypertrophy ? "hypertrophy_seed" : "strength_seed")
+        return config.dayTemplates.sorted { $0.dayIdx < $1.dayIdx }.map {
+            SchedulePreview(dayIdx: $0.dayIdx,
+                            date: computeDate(start: calendar.startOfDay(for: start), weekIdx: 1,
+                                              dayIdx: $0.dayIdx, calendar: calendar),
+                            exerciseCount: $0.exercises.count)
+        }
+    }
+
     enum CycleError: LocalizedError {
         case cycleInProgress, startDateTooEarly, alreadyArchived
 
